@@ -1,0 +1,16 @@
+// Crea elementi senza innerHTML: quello che scrivi nelle note resta sempre testo.
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null) continue;
+    if (k === 'style') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+export const button = (label, onclick, props = {}) => h('button', { type: 'button', onclick, ...props }, label);
+export const chip = (label, on, onclick) => button(label, onclick, { class: 'chip', 'aria-pressed': String(on) });

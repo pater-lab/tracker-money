@@ -1,0 +1,76 @@
+// Inserimento e modifica di un movimento. Su telefono copre lo schermo, su PC è sempre a destra.
+import { h, button, chip } from './dom.js';
+import { INCOME, SALARY } from './config.js';
+import { today, parseAmount, periodName, periodOpenedBy } from './calc.js';
+
+export function createEntry(form, { categories, onSave, onDelete, onClose }) {
+  let e;
+  const blank = (cat) => ({ id: null, tipo: 'uscita', categoria: cat ?? categories()[0] ?? 'Extra', importo: '', data: today(), commento: '' });
+
+  const set = (change) => { Object.assign(e, change); draw(); };
+  const kinds = [['uscita', 'Spesa'], ['entrata', 'Entrata']].map(([tipo, label]) => {
+    const b = button(label, () => set({ tipo, categoria: tipo === 'entrata' ? SALARY : categories()[0] ?? 'Extra' }), { class: 'text' });
+    return { tipo, b };
+  });
+  const amount = h('input', { class: 'sum', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Importo in CHF',
+    oninput: () => { type(amount.value); } });
+  const under = h('p', { class: 'small dim' });
+  const slot = h('div', { class: 'slot phone' });
+  const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
+  const note = h('input', { type: 'text', 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '200', autocomplete: 'off', oninput: () => { e.commento = note.value; } });
+  const chips = h('div', { class: 'chips' });
+  const remove = button('Elimina', () => onDelete(e.id), { class: 'ghost' });
+  const save = h('button', { type: 'submit', class: 'main' }, 'Salva');
+  const close = button('Chiudi', () => onClose(), { class: 'text' });
+
+  // Accetta virgola o punto, al massimo due decimali.
+  function type(raw) {
+    const text = raw.replace(',', '.').replace(/^0+(?=\d)/, '');
+    if (/^\d{0,6}(\.\d{0,2})?$/.test(text)) e.importo = text;
+    draw();
+  }
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '←'].map((k) => button(k, () => {
+    type(k === '←' ? e.importo.slice(0, -1) : k === ',' ? (e.importo.includes('.') ? e.importo : `${e.importo || '0'}.`) : e.importo + k);
+  }, { 'aria-label': k === '←' ? 'Cancella' : k === ',' ? 'Virgola' : k }));
+
+  form.append(
+    h('div', { class: 'row' }, h('div', { class: 'kind', role: 'group', 'aria-label': 'Tipo' }, kinds.map((k) => k.b)), close),
+    h('div', {}, amount, under), slot,
+    h('div', { class: 'when' }, date, note), chips,
+    h('div', { class: 'keys phone' }, keys),
+    h('div', { class: 'actions' }, remove, save));
+
+  const value = () => parseAmount(e.importo.replace(/\.$/, ''));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!(value() > 0)) return;
+    onSave({ ...(e.id && { id: e.id }), data: e.data, tipo: e.tipo, categoria: e.categoria, importo: value(), commento: e.commento.trim() });
+  });
+
+  function draw() {
+    kinds.forEach(({ tipo, b }) => b.setAttribute('aria-pressed', String(tipo === e.tipo)));
+    if (amount.value !== e.importo) amount.value = e.importo;
+    amount.classList.toggle('long', e.importo.length > 6);
+    under.textContent = `CHF · ${e.tipo === 'entrata' && e.categoria === SALARY ? `apre ${periodName(periodOpenedBy(e.data)).toLowerCase()}` : e.categoria}`;
+    date.max = today(); date.value = e.data;
+    if (note.value !== e.commento) note.value = e.commento;
+    const names = e.tipo === 'entrata' ? INCOME : categories();
+    chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => chip(n, n === e.categoria, () => set({ categoria: n }))));
+    remove.hidden = !e.id;
+    close.classList.toggle('phone', !e.id);
+    close.textContent = 'Chiudi';
+    save.textContent = e.id ? 'Salva modifica' : 'Salva';
+    save.disabled = !(value() > 0);
+  }
+
+  e = blank(); draw();
+  return {
+    slot,
+    reset(cat, tipo) { e = blank(cat); if (tipo === 'entrata') Object.assign(e, { tipo, categoria: SALARY }); draw(); },
+    load(m) { e = { ...m, importo: String(m.importo) }; draw(); },
+    refresh() { if (!e.id && e.tipo === 'uscita' && !categories().includes(e.categoria)) e.categoria = categories()[0] ?? 'Extra'; draw(); },
+    // Su telefono si usa il tastierino dell'app, non quello di Android.
+    setKeypad(on) { amount.readOnly = on; amount.inputMode = on ? 'none' : 'decimal'; },
+    get editing() { return e.id; },
+  };
+}

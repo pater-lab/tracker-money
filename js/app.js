@@ -1,47 +1,178 @@
-import { CLIENT_ID } from './config.js';
-import { loadGoogle } from './auth.js';
-import { openSheet, addMovement, countMovements } from './sheet.js';
+// Collega dati, schermate e azioni.
+import * as store from './store.js';
+import * as views from './views.js';
+import { sync, forgetSheet } from './sync.js';
+import { loadGoogle, hasToken, forgetToken } from './auth.js';
+import { summarize, today, money, parseAmount, periodName } from './calc.js';
+import { createBeam, drawFlow } from './fibre.js';
+import { createEntry } from './entry.js';
+import { h, button } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
-const say = (text) => { $('status').textContent = text; };
-let sheetId;
+const wide = matchMedia('(min-width: 960px)');
+const canvas = h('canvas', { class: 'beam', 'aria-hidden': 'true' }), beam = createBeam(canvas);
+const ui = { canvas, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false };
+const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget' };
+const TABS = [['', 'Mese'], ['movimenti', 'Movimenti'], ['andamento', 'Andamento'], ['storico', 'Storico', 'wide'], ['budget', 'Budget', 'wide']];
 
-// Data locale, non UTC: dopo mezzanotte il giorno deve essere quello giusto.
-const today = () => new Date().toLocaleDateString('sv-SE');
+let screen = '', openedHere = false, S;
+const route = () => location.hash.slice(1);
+const go = (to) => { location.hash = to; };
+const linked = () => Boolean(store.state.sheetId);
+const names = () => store.alive('categorie').filter((c) => c.tipo !== 'fissa').map((c) => c.nome);
 
-async function run(button, work) {
-  button.disabled = true;
-  try { await work(); } catch (e) { say(e.message); } finally { button.disabled = false; }
+// --- Avvisi, con "Annulla" quando si può tornare indietro
+let toastTimer;
+function toast(text, undo) {
+  clearTimeout(toastTimer);
+  const close = () => $('toast').replaceChildren();
+  $('toast').replaceChildren(h('span', {}, text), ...(undo ? [button('Annulla', () => { close(); undo(); })] : []));
+  toastTimer = setTimeout(close, undo ? 6000 : 5000);
 }
 
-async function showCount(prefix) {
-  const n = await countMovements(sheetId);
-  say(`${prefix} Spese di prova nel foglio: ${n}`);
+// Salva righe e prepara il ritorno alla versione precedente.
+function change(table, rows, text) {
+  const list = [rows].flat(), before = list.map((r) => store.state[table][r.id] ?? { ...r, eliminato: true });
+  try { store.put(table, list); } catch (e) { toast(e.message); return false; }
+  if (text) toast(text, () => { store.put(table, before); send(); });
+  return true;
 }
 
-$('login').onclick = () => run($('login'), async () => {
-  say('Collegamento…');
-  sheetId = await openSheet();
-  $('open').href = `https://docs.google.com/spreadsheets/d/${sheetId}`;
-  $('login').hidden = true;
-  $('save').hidden = $('open').hidden = false;
-  await showCount('Collegato.');
+// --- Invio al foglio. Dentro un tocco può aprire la finestra di Google; altrimenti parte solo se l'accesso è ancora valido.
+async function send({ loud = false, tap = true } = {}) {
+  if (!navigator.onLine) { if (loud) toast('Sei senza rete. I dati sono al sicuro qui e partiranno dopo.'); return; }
+  if (!tap && !hasToken()) return;
+  const first = !linked();
+  ui.busy = true; schedule();
+  try {
+    const { unreadable } = await sync();
+    if (unreadable && (loud || unreadable !== ui.unreadable)) toast(unreadable === 1 ? 'Una riga del foglio ha data o importo non validi: non è contata.' : `${unreadable} righe del foglio hanno data o importo non validi: non sono contate.`);
+    else if (loud && !first) toast('Tutto aggiornato.');
+    ui.unreadable = unreadable;
+  } catch (e) {
+    if (loud || !linked()) toast(e.message);
+  } finally { ui.busy = false; schedule(); }
+}
+function syncButton(extra = '') {
+  const n = store.pendingCount();
+  return button(ui.busy ? 'Aggiorno…' : n ? `Invia ${n}` : 'Aggiorna', () => send({ loud: true }), { class: `text ${extra}${n && !ui.busy ? ' warn' : ''}`, disabled: ui.busy });
+}
+
+// --- Inserimento
+const entry = createEntry($('entry'), {
+  categories: names,
+  onSave(m) {
+    const isNew = !m.id, row = { ...m, id: m.id ?? crypto.randomUUID() };
+    if (!change('movimenti', row, `${isNew ? 'Salvata' : 'Modificata'} · ${m.categoria} ${money(m.importo)}`)) return;
+    send();                       // prima di chiudere: il tocco deve essere ancora valido per Google
+    closeEntry();
+    beam.play({ flash: true });
+  },
+  onDelete(id) {
+    const m = store.state.movimenti[id];
+    if (m) change('movimenti', { ...m, eliminato: true }, `Eliminata · ${m.categoria} ${money(m.importo)}`);
+    send(); closeEntry();
+  },
+  onClose: () => closeEntry(),
 });
-
-$('save').onclick = () => run($('save'), async () => {
-  say('Salvataggio…');
-  const row = await addMovement(sheetId, {
-    id: crypto.randomUUID(), data: today(), tipo: 'uscita', categoria: 'Prova', importo: 1, commento: 'Spesa di prova',
-  });
-  const time = new Date().toLocaleTimeString('it-IT');
-  await showCount(`Salvata ✓ alle ${time}, riga ${row}.`);
-});
-
-async function start() {
-  navigator.serviceWorker?.register('sw.js');
-  if (!CLIENT_ID) return say('App pronta. Manca il collegamento a Google.');
-  await loadGoogle();
-  say('Accedi per creare il tuo foglio privato.');
-  $('login').hidden = false;
+function openEntry() { if (!wide.matches) { $('toast').replaceChildren(); openedHere = true; go('nuova'); } }
+function closeEntry() {
+  entry.reset();
+  if (route() !== 'nuova') return;
+  if (openedHere) history.back(); else location.replace(`#${screen}`);
 }
-start().catch((e) => say(e.message));
+
+const act = {
+  go, syncButton, sync: () => send({ loud: true }),
+  select: (n) => { ui.selected = ui.selected === n ? null : n; schedule(); },
+  add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(); },
+  addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(); if (wide.matches) $('entry').querySelector('.sum').focus(); },
+  edit: (m) => { entry.load(m); openEntry(); },
+  filter: (n) => { ui.filter = n; schedule(); },
+  period: (k) => { ui.period = k; schedule(); },
+  bar: (k) => { ui.bar = k; schedule(); },
+  year: (y) => { ui.year = y; ui.open = null; schedule(); },
+  open: (k) => { ui.open = ui.open === k ? null : k; schedule(); },
+  rename(c, raw) {
+    const nome = raw.trim(), taken = store.alive('categorie').some((o) => o.id !== c.id && o.nome.toLowerCase() === nome.toLowerCase());
+    if (!nome || nome === c.nome || taken) { if (taken) toast(`"${nome}" esiste già.`); return schedule(true); }
+    const moved = c.tipo === 'fissa' ? [] : store.alive('movimenti').filter((m) => m.tipo === 'uscita' && m.categoria === c.nome).map((m) => ({ ...m, categoria: nome }));
+    if (change('categorie', { ...store.state.categorie[c.id], nome })) { if (moved.length) change('movimenti', moved); send({ tap: false }); }
+  },
+  amount(c, raw) {
+    const budget = raw.trim() ? parseAmount(raw) : 0;
+    if (!(budget >= 0)) { toast('Scrivi un importo, per esempio 300.'); return schedule(true); }
+    if (change('categorie', { ...store.state.categorie[c.id], budget })) send({ tap: false });
+  },
+  addCategory(tipo) {
+    const used = store.alive('categorie').map((c) => c.nome.toLowerCase()), id = crypto.randomUUID();
+    let nome = 'Nuova'; for (let i = 2; used.includes(nome.toLowerCase()); i++) nome = `Nuova ${i}`;
+    if (change('categorie', { id, nome, tipo, budget: 0 })) focusKey = `${id}-nome`;
+  },
+  removeCategory(c) { change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
+  leave() {
+    if (!ui.leaving) { ui.leaving = true; return schedule(); }
+    ui.leaving = false; forgetToken(); forgetSheet(); store.clearDevice(); go('');
+  },
+};
+
+// --- Disegno. Più richieste ravvicinate diventano un disegno solo; chi sta scrivendo non perde il cursore.
+let queued = false, focusKey = null;
+function schedule(discard = false) {
+  if (discard === true) document.activeElement?.blur?.();
+  if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); }
+}
+function draw() {
+  const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
+  const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
+  const changed = next !== screen; screen = next;
+  if (changed) { ui.selected = null; ui.leaving = false; }
+
+  Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
+  const categories = store.alive('categorie');
+  S = summarize(store.alive('movimenti'), categories, today());
+
+  const active = document.activeElement, key = focusKey ?? active?.dataset?.key, typed = !focusKey && key ? active.value : null;
+  $('view').className = linked() ? '' : 'welcome';
+  $('view').replaceChildren(...(linked() ? views[SCREENS[screen]](S, ui, act, categories) : views.welcome(ui, act)).filter(Boolean));
+  if (key) {
+    const field = $('view').querySelector(`[data-key="${CSS.escape(key)}"]`);
+    if (field) { field.focus(); if (typed !== null) field.value = typed; else field.select(); }
+    focusKey = null;
+  }
+
+  $('nav').hidden = !linked();
+  $('nav').replaceChildren(h('div', { class: 'tabs' }, TABS.map(([to, name, extra]) => {
+    const here = screen === to || (!wide.matches && ((to === 'andamento' && screen === 'storico') || (to === '' && screen === 'budget')));
+    return button(name, () => go(to), { class: `text ${extra ?? ''}`, ...(here && { 'aria-current': 'page' }) });
+  })), h('span', { class: 'small dim wide days' }, `${periodName(S.current)}, ${views.daysText(S).toLowerCase()}`), syncButton('wide'), button('', act.add, { class: 'add', 'aria-label': 'Aggiungi movimento' }));
+
+  $('entry').hidden = !linked();
+  $('entry').classList.toggle('open', entering);
+  $('view').inert = $('nav').inert = entering;
+  document.documentElement.style.overflow = entering ? 'hidden' : '';
+  entry.setKeypad(!wide.matches);
+  entry.refresh();
+  if (entering) entry.slot.replaceChildren(canvas);
+  if (changed) scrollTo(0, 0);
+  if (canvas.isConnected) beam.refresh();
+  const flow = $('flow'); if (flow) drawFlow(flow, [S.fixed, S.spent, Math.max(0, S.saved)]);
+}
+
+addEventListener('hashchange', () => {
+  if (route() !== 'nuova') { if (openedHere) { openedHere = false; entry.reset(); } }
+  draw();
+  if (route() === '' || route() === 'nuova') beam.play();
+});
+addEventListener('resize', () => schedule());
+addEventListener('online', () => { loadGoogle().catch(() => {}); send({ tap: false }); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { schedule(); send({ tap: false }); } });
+store.onChange(() => schedule());
+
+if (route() === 'nuova') history.replaceState(null, '', '#');
+draw();
+beam.play();
+document.fonts?.ready.then(() => schedule());
+loadGoogle().catch(() => {});       // pronto in anticipo, così la finestra si apre subito al tocco
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+navigator.storage?.persist?.();     // chiede ad Android di non cancellare la copia locale

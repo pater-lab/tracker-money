@@ -1,3 +1,12 @@
 # Tracker spese
 
-Web app installabile (PWA). Il codice non contiene dati personali.
+Web app installabile (PWA) per tracciare spese ed entrate. I dati stanno in un foglio Google privato di chi la usa e in una copia sul dispositivo: qui c'è solo il codice.
+
+- `js/calc.js` calcoli e regole del periodo (da stipendio a stipendio)
+- `js/store.js` copia sul dispositivo e coda di invio
+- `js/sheet.js`, `js/sync.js`, `js/auth.js` foglio, sincronizzazione, accesso Google
+- `js/views.js`, `js/entry.js`, `js/fibre.js`, `style.css` schermate e grafica
+- `js/config.js` impostazioni
+
+Prima di pubblicare: `node tools/versione.mjs`, poi `npm test` (serve Playwright).
+Carattere: Host Grotesk, licenza SIL OFL (`fonts/OFL.txt`).

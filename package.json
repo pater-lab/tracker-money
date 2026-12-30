@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "scripts": { "test": "node tests/calcoli.mjs && node tools/versione.mjs --check && node tests/app.mjs" } }

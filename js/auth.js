@@ -2,25 +2,33 @@
 import { CLIENT_ID, SCOPE } from './config.js';
 
 const GSI = 'https://accounts.google.com/gsi/client';
-let client;
-let token = null;
-let expiresAt = 0;
+let loading, client, waiting;
+let token = null, expiresAt = 0;
 
-export async function loadGoogle() {
-  await new Promise((resolve, reject) => {
+export function loadGoogle() {
+  loading ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = GSI;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('Google non raggiungibile. Controlla la connessione.'));
+    s.onload = () => {
+      client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, callback: () => {} });
+      resolve();
+    };
+    s.onerror = () => { s.remove(); loading = null; reject(new Error('Google non raggiungibile. Controlla la connessione.')); };
     document.head.append(s);
   });
-  client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, callback: () => {} });
+  return loading;
 }
 
-// Da chiamare dentro un tocco dell'utente, altrimenti il browser blocca la finestra.
-export function getToken() {
-  if (token && Date.now() < expiresAt) return Promise.resolve(token);
+export const hasToken = () => Boolean(token) && Date.now() < expiresAt;
+export function forgetToken() { token = null; expiresAt = 0; }
+
+// Senza token valido apre la finestra di Google: va chiamata dentro un tocco, altrimenti il browser la blocca.
+export async function getToken(email) {
+  if (hasToken()) return token;
+  if (!client) await loadGoogle();
+  waiting?.(new Error('Accesso ripreso da un altro tocco.'));
   return new Promise((resolve, reject) => {
+    waiting = reject;
     client.callback = (r) => {
       if (r.error) return reject(new Error(`Accesso non riuscito (${r.error}).`));
       if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
@@ -34,8 +42,7 @@ export function getToken() {
       e.type === 'popup_failed_to_open' ? 'Il browser ha bloccato la finestra di Google.'
         : e.type === 'popup_closed' ? 'Finestra di Google chiusa prima di finire.'
           : `Accesso non riuscito (${e.type}).`));
-    client.requestAccessToken({ prompt: '' });
+    // L'email già usata evita di dover scegliere ogni volta tra più account.
+    client.requestAccessToken({ prompt: '', ...(email && { login_hint: email }) });
   });
 }
-
-export function forgetToken() { token = null; expiresAt = 0; }

@@ -6,20 +6,18 @@
 <!-- Solo il nostro codice e i servizi Google necessari possono girare o ricevere dati. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://sheets.googleapis.com https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#0B0D17">
 <title>Tracker spese</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="preload" href="fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>Prova collegamento</h1>
-    <p id="status" role="status">Avvio…</p>
-    <button id="login" hidden>Accedi con Google</button>
-    <button id="save" hidden>Salva una spesa di prova</button>
-    <a id="open" hidden target="_blank" rel="noopener noreferrer">Apri il foglio</a>
-  </main>
+  <main id="view"></main>
+  <nav id="nav" aria-label="Sezioni"></nav>
+  <form id="entry" aria-label="Movimento"></form>
+  <div id="toast" role="status"></div>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

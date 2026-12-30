@@ -1,0 +1,54 @@
+// Uso: node tests/calcoli.mjs
+import assert from 'node:assert/strict';
+import * as c from '../js/calc.js';
+
+const eq = assert.deepEqual, K = (y, m) => y * 12 + m - 1;
+const out = (data, importo, categoria = 'Spesa') => ({ data, importo, categoria, tipo: 'uscita' });
+const pay = (data, importo = 5000) => ({ data, importo, categoria: 'Stipendio', tipo: 'entrata' });
+
+// Giorno di paga: 25, o il venerdì prima
+eq([c.payday(K(2026, 12)), c.payday(K(2027, 1)), c.payday(K(2026, 7)), c.payday(K(2026, 10))], ['2026-12-25', '2027-01-25', '2026-07-24', '2026-10-23']);
+
+// Il periodo parte dal giorno dello stipendio e prende il nome del mese dopo
+let p = c.makePeriods([pay('2026-12-16'), pay('2027-01-23'), pay('2027-02-25')]);
+eq(['2026-12-15', '2026-12-16', '2027-01-22', '2027-01-23', '2027-02-24', '2027-02-25'].map(p.periodOf),
+  [K(2026, 12), K(2027, 1), K(2027, 1), K(2027, 2), K(2027, 2), K(2027, 3)]);
+eq(c.periodName(K(2027, 1)) + c.periodYear(K(2027, 1)), 'Gennaio2027');
+eq(c.periodName(K(2026, 12)) + c.periodYear(K(2026, 12)), 'Dicembre2026');
+
+// Stipendio non ancora registrato: il mese resta aperto, anche a lungo
+eq([p.periodOf('2027-03-26'), p.periodOf('2027-06-01')], [K(2027, 3), K(2027, 3)]);
+// Mese dimenticato in mezzo: vale il giorno previsto
+p = c.makePeriods([pay('2026-12-16'), pay('2027-02-25')]);
+eq([p.periodOf('2027-01-24'), p.periodOf('2027-01-25')], [K(2027, 1), K(2027, 2)]);
+// Nessuno stipendio: date previste. Tredicesima nello stesso mese: conta il primo. Ritardo a inizio mese.
+eq(c.makePeriods([]).periodOf('2026-12-30'), K(2027, 1));
+eq(c.makePeriods([pay('2026-12-16'), pay('2026-12-22')]).startOf(K(2027, 1)), '2026-12-16');
+eq(c.makePeriods([pay('2027-02-01')]).periodOf('2027-02-05'), K(2027, 2));
+
+// Riepilogo, stessi numeri del design approvato
+const cats = [['Spesa', 300], ['Auto', 400], ['Fuori', 1330]].map(([nome, budget]) => ({ nome, budget, tipo: 'variabile' }));
+cats.push({ nome: 'Affitto', budget: 1400, tipo: 'fissa' });
+const rows = [pay('2026-12-16'), out('2026-12-17', 120), out('2026-12-23', 210, 'Auto'), out('2026-12-30', 515, 'Fuori'), out('2026-12-10', 99)];
+let s = c.summarize(rows, cats, '2026-12-30');
+eq([s.start, s.next, s.elapsed, s.length, s.daysLeft], ['2026-12-16', '2027-01-25', 15, 40, 26]);
+eq([s.budget, s.spent, s.left, s.daily, s.income, s.fixed, s.saved], [2030, 845, 1185, 45.57, 5000, 1400, 2755]);
+eq([Math.round(s.forecast), s.planned, s.early], [1347, 1570, false]);
+eq(s.cats.map((x) => x.left), [180, 190, 815]);
+eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
+eq(s.byPeriod.get(s.current).length, 4);
+// Categoria tolta ma usata, budget superato, stipendio in ritardo
+s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
+eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3 }, 199.7, -2]);
+eq(s.daily, 199.7);
+eq(c.summarize([out('2026-12-30', 500)], [cats[0]], '2026-12-30').daily, 0);
+eq(c.summarize([pay('2026-12-29')], cats, '2026-12-30').early, true);
+
+// Importi e date
+eq(c.sum([0.1, 0.2]), 0.3);
+eq([0, 5, 9.5, 1185, 1234567.891, -3.2, -0.001].map(c.money), ['0', '5', '9.50', '1’185', '1’234’567.89', '−3.20', '0']);
+eq([12, '12,50', '1’200.5', "1'000"].map(c.parseAmount), [12, 12.5, 1200.5, 1000]);
+assert.ok(['', 'abc', null, NaN, '1.2.3'].every((x) => Number.isNaN(c.parseAmount(x))));
+eq(['2026-02-28', '2026-02-30', '30/12/2026', ''].map(c.isDate), [true, false, false, false]);
+eq([c.dayLabel('2026-12-30', '2026-12-30'), c.dayLabel('2026-12-29', '2026-12-30'), c.dayLabel('2026-12-24', '2026-12-30')], ['Oggi', 'Ieri', 'gio 24 dic']);
+console.log('ok  calcoli');

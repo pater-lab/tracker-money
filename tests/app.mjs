@@ -1,0 +1,189 @@
+// Prova l'app vera in un browser, con un Google finto. Uso: node tests/app.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { serve, fakeGoogle } from './google.mjs';
+const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)('playwright');
+const { url, close } = await serve();
+const browser = await chromium.launch(), shots = process.env.SHOTS;
+const eq = assert.deepEqual, PHONE = { width: 412, height: 850 }, WIDE = { width: 1280, height: 800 };
+
+async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 'block' } = {}) {
+  const ctx = await browser.newContext({ viewport, serviceWorkers: sw, locale: 'it-IT', timezoneId: 'Europe/Zurich', hasTouch: viewport === PHONE, deviceScaleFactor: shots ? 2 : 1 });
+  await g.connect(ctx);
+  ctx.setDefaultTimeout(8000); const p = await ctx.newPage(); p.problems = [];
+  p.on('pageerror', (e) => p.problems.push(e.message));
+  p.on('console', (m) => { if (/Content Security Policy|Refused/.test(m.text())) p.problems.push(m.text()); });
+  await p.clock.setFixedTime(new Date(time));
+  await p.goto(url);
+  p.has = (t) => p.getByText(t, { exact: false }).first().waitFor({ timeout: 5000 });
+  p.login = async () => { await p.getByRole('button', { name: 'Accedi con Google' }).click(); await p.locator('#view .big').waitFor(); await p.idle(); };
+  p.idle = async () => { await p.waitForTimeout(60); await p.waitForFunction(() => !/Aggiorno|Collegamento/.test(document.body.innerText)); };
+  p.add = async (amount, cat, { kind, note, date } = {}) => {
+    const phone = viewport !== WIDE, f = p.locator('#entry');
+    if (phone) await p.getByRole('button', { name: 'Aggiungi movimento' }).click();
+    if (kind) await f.getByRole('button', { name: kind, exact: true }).click();
+    if (phone) for (const k of amount) await f.getByRole('button', { name: k === ',' ? 'Virgola' : k, exact: true }).click();
+    else await f.locator('.sum').fill(amount);
+    if (cat) await f.locator('.chips').getByRole('button', { name: cat, exact: true }).click();
+    if (note) await f.getByLabel('Nota').fill(note);
+    if (date) await f.getByLabel('Data').fill(date);
+    if (phone) await f.getByRole('button', { name: 'Salva', exact: true }).click(); else await f.locator('.sum').press('Enter');
+    if (phone) await p.waitForFunction(() => !document.querySelector('#entry.open'));
+    await p.idle();
+  };
+  p.tab = (n) => p.locator('#nav').getByRole('button', { name: n, exact: true }).click();
+  p.big = () => p.locator('#view .big').innerText();
+  p.shot = (n) => shots && p.waitForTimeout(2800).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
+  return p;
+}
+const rows = (g) => g.tab(101).slice(1).filter((r) => r[7] !== 'sì').map((r) => [r[0], r[1], r[2], r[3], r[4]]);
+const all = [];
+const test = async (name, f) => { await f(); console.log('ok ', name); };
+
+try {
+  const g = fakeGoogle();
+  let phone, pc;
+  await test('primo accesso: crea un foglio solo, con schede e categorie', async () => {
+    phone = await device(g); all.push(phone);
+    await phone.shot('1-benvenuto');
+    await phone.login();
+    eq(g.files.length, 1);
+    eq(g.files[0].body.appProperties, { app: 'tracker-spese-v1' });
+    eq(g.files[0].sheets.map((s) => s.title), ['Movimenti', 'Categorie']);
+    eq(g.tab(102).slice(1).map((r) => r[0]), ['Spesa', 'Trasporti', 'Cibo fuori', 'Salute', 'Tempo libero', 'Extra']);
+    await phone.has('Registra l’ultimo stipendio');
+  });
+  await test('stipendio e spese dal telefono, con data, nota e virgola', async () => {
+    await phone.add('5000', 'Stipendio', { kind: 'Entrata', date: '2026-12-16' });
+    await phone.add('42,50', 'Spesa');
+    await phone.add('36', 'Cibo fuori', { note: '=1+1 <b>pizza</b>', date: '2026-12-28' });
+    eq(rows(g), [[46372, 'entrata', 'Stipendio', 5000, ''], [46386, 'uscita', 'Spesa', 42.5, ''], [46384, 'uscita', 'Cibo fuori', 36, '=1+1 <b>pizza</b>']]);
+    eq(g.logins, 1);
+    eq(await phone.big(), '78.50');
+    await phone.has('26 giorni allo stipendio');
+  });
+  await test('budget e categorie: si scrivono, si rinominano, si tolgono', async () => {
+    await phone.locator('#view').getByRole('button', { name: 'Budget', exact: true }).click();
+    await phone.getByLabel('Importo di Spesa').fill('300'); await phone.getByLabel('Importo di Spesa').press('Tab');
+    await phone.getByLabel('Importo di Cibo fuori').fill('200,50'); await phone.getByLabel('Importo di Cibo fuori').press('Enter');
+    await phone.waitForTimeout(100);
+    const name = phone.locator('input[value="Cibo fuori"]'); await name.fill('Ristoranti'); await name.press('Enter'); await phone.waitForTimeout(100);
+    await phone.getByRole('button', { name: 'Aggiungi', exact: true }).nth(1).click(); await phone.waitForTimeout(100);
+    eq(await phone.evaluate(() => document.activeElement.value), 'Nuova', 'il cursore è pronto sul nome');
+    await phone.keyboard.type('Affitto'); await phone.keyboard.press('Tab'); await phone.waitForTimeout(100);
+    eq(await phone.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Importo di Affitto', 'il cursore passa al campo dopo');
+    await phone.keyboard.type('1400'); await phone.keyboard.press('Enter'); await phone.waitForTimeout(100);
+    await phone.getByRole('button', { name: 'Elimina Extra' }).click(); await phone.idle();
+    await phone.shot('2-budget');
+    const cats = g.tab(102).slice(1);
+    eq(cats.find((r) => r[0] === 'Affitto').slice(0, 3), ['Affitto', 'fissa', 1400]);
+    eq(cats.find((r) => r[0] === 'Extra')[5], 'sì');
+    eq(rows(g)[2][2], 'Ristoranti', 'i movimenti seguono il nuovo nome');
+    await phone.getByRole('button', { name: 'Fatto' }).click();
+    eq(await phone.big(), '422');
+    await phone.has('16.23 CHF al giorno');
+    await phone.shot('3-mese');
+  });
+  await test('PC: ritrova lo stesso foglio e i due si aggiornano', async () => {
+    pc = await device(g, { viewport: WIDE, time: '2026-12-30T16:00:00' }); all.push(pc);
+    await pc.login();
+    eq(g.files.length, 1); eq(await pc.big(), '422'); eq(g.tab(102).length, 8, 'nessuna categoria doppia');
+    await pc.add('12,50', 'Trasporti');
+    eq(await pc.big(), '409.50');
+    await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.has('409.50');
+    await pc.shot('4-pc-mese');
+  });
+  await test('modifica, elimina e annulla', async () => {
+    await phone.tab('Movimenti'); await phone.shot('5-movimenti');
+    await phone.getByRole('button', { name: /Trasporti.*12\.50/ }).click();
+    await phone.shot('6-modifica');
+    await phone.locator('#entry').getByRole('button', { name: 'Cancella' }).click(); // 12.50 mostrato come 12.5
+    await phone.locator('#entry').getByRole('button', { name: 'Salva modifica' }).click(); await phone.idle();
+    await phone.has('Modificata · Trasporti 12'); eq(rows(g).at(-1)[3], 12); eq(rows(g).length, 4, 'nessuna riga in più');
+    await phone.getByRole('button', { name: /Trasporti.*12/ }).last().click();
+    await phone.locator('#entry').getByRole('button', { name: 'Elimina' }).click(); await phone.idle(); eq(rows(g).length, 3);
+    await phone.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await phone.waitForTimeout(50); await phone.idle(); eq(rows(g).length, 4);
+  });
+  await test('senza rete: salva qui, poi invia una volta sola', async () => {
+    await phone.context().setOffline(true); await phone.tab('Mese');
+    await phone.add('10', 'Salute'); await phone.add('20', 'Salute');
+    await phone.has('Invia 2'); eq(rows(g).length, 4); await phone.shot('7-senza-rete');
+    await phone.context().setOffline(false); await phone.waitForFunction(() => !/Invia|Aggiorno/.test(document.body.innerText));
+    eq(rows(g).length, 6);
+    let cut = true; // la scrittura arriva a Google ma la risposta si perde
+    g.hook = async (m, u) => { if (cut && u.pathname.endsWith(':batchUpdate')) { cut = false; const f = g.files[0].sheets.find((s) => s.id === 101); f.rows.push(await phone.evaluate(() => { const s = JSON.parse(localStorage['tracker-spese']); const m = s.movimenti[Object.keys(s.pending.movimenti)[0]]; return [46386, m.tipo, m.categoria, m.importo, m.commento, m.id, m.modificato, '']; })); return 'abort'; } return null; };
+    await phone.add('30', 'Salute'); await phone.has('Invia 1');
+    await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle(); g.hook = null;
+    eq(rows(g).filter((r) => r[3] === 30).length, 1, 'nessun doppione');
+  });
+  await test('stessa riga cambiata in due posti: vince la più recente', async () => {
+    await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle(); await pc.tab('Movimenti');
+    await phone.context().setOffline(true); await phone.tab('Movimenti');
+    await phone.clock.setFixedTime(new Date('2026-12-30T17:00:00')); await pc.clock.setFixedTime(new Date('2026-12-30T17:30:00'));
+    const edit = async (p, v) => { await p.getByRole('button', { name: /Salute\s*30/ }).click(); const s = p.locator('#entry .sum'); if (p === pc) await s.fill(v); else { for (let i = 0; i < 2; i++) await p.locator('#entry').getByRole('button', { name: 'Cancella' }).click(); for (const k of v) await p.locator('#entry').getByRole('button', { name: k, exact: true }).click(); } await p.getByRole('button', { name: 'Salva modifica' }).click(); await p.idle(); };
+    await edit(phone, '31'); await edit(pc, '33');
+    await phone.context().setOffline(false); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle();
+    await phone.tab('Movimenti'); await phone.getByRole('button', { name: /Salute\s*33/ }).waitFor();
+    eq(rows(g).filter((r) => [30, 31, 33].includes(r[3])).map((r) => r[3]), [33]);
+  });
+  await test('righe scritte a mano nel foglio: lette, con id, errori segnalati', async () => {
+    g.tab(101).push([46387 - 2, 'uscita', 'Spesa', '7,90', 'a mano'], ['29/12/2026', '', 'Spesa', 5], ['boh', 'uscita', 'Spesa', 5]);
+    await phone.locator('#nav').getByRole('button', { name: 'Mese' }).click();
+    await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.has('Una riga del foglio');
+    const hand = g.tab(101).filter((r) => r[4] === 'a mano')[0]; eq(hand[3], 7.9); assert.match(hand[5], /^[0-9a-f-]{36}$/);
+    await phone.tab('Movimenti'); await phone.has('a mano');
+  });
+  await test('andamento e storico', async () => {
+    await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.shot('8-andamento');
+    await phone.tab('Mese');
+    await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
+    await phone.tab('Andamento'); await phone.has('Risparmio degli ultimi mesi');
+    await phone.getByRole('button', { name: 'Storico' }).click(); await phone.has('Messi da parte nel 2026');
+    eq(await phone.big(), '2’500'); await phone.shot('9-storico');
+    await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle();
+    for (const t of ['Andamento', 'Movimenti', 'Budget', 'Storico']) { await pc.tab(t); await pc.shot(`10-pc-${t.toLowerCase()}`); }
+  });
+  await test('stipendio nuovo: parte febbraio', async () => {
+    const later = await device(g, { time: '2027-01-26T09:00:00' }); all.push(later); await later.login();
+    await later.has('Stipendio atteso'); await later.has('È arrivato lo stipendio?');
+    await later.add('5000', 'Stipendio', { kind: 'Entrata', date: '2027-01-25' });
+    eq(await later.locator('#view h1').innerText(), 'Febbraio'); eq(await later.big(), '500.50'); await later.has('30 giorni allo stipendio');
+    g.tab(101).splice(g.tab(101).findIndex((r) => r[0] === 46412), 1); // si toglie a mano: sparisce anche dall'app
+    await later.getByRole('button', { name: 'Aggiorna' }).first().click(); await later.idle(); eq(await later.locator('#view h1').innerText(), 'Gennaio');
+  });
+  await test('tasto Indietro, accesso scaduto, foglio nel cestino, uscita', async () => {
+    await phone.tab('Movimenti'); await phone.getByRole('button', { name: 'Aggiungi movimento' }).click(); await phone.goBack();
+    await phone.waitForFunction(() => !document.querySelector('#entry.open')); await phone.has('CHF spesi');
+    const before = g.logins; let once = true;
+    g.hook = (m, u) => (once && /batchGet/.test(u.pathname) ? (once = false, [{ error: {} }, 401]) : null);
+    await phone.add('1', 'Spesa'); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle(); g.hook = null;
+    eq(g.logins - before, 1); eq(g.hints.at(-1), 'prova@example.com');
+    const n = rows(g).length; g.files[0].trashed = true; await phone.reload(); await phone.locator('.big').waitFor();
+    await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.waitForTimeout(100); await phone.idle();
+    eq([g.files.length, rows(g).length], [2, n - 1], 'nuovo foglio con tutto (tranne la riga illeggibile)');
+    const stored = await phone.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie])); assert.ok(!/access_token|"t"/.test(stored));
+    await phone.locator('#view').getByRole('button', { name: 'Budget', exact: true }).click(); await phone.getByRole('button', { name: 'Esci da questo' }).click(); await phone.getByRole('button', { name: 'Tocca ancora' }).click();
+    await phone.getByRole('button', { name: 'Accedi con Google' }).waitFor(); eq(await phone.evaluate(() => localStorage.length), 0);
+  });
+  await test('accessi non riusciti: si capisce e si può riprovare', async () => {
+    const g2 = fakeGoogle(), p = await device(g2); all.push(p), await p.has('Accedi');
+    for (const [r, t] of [[{ access_token: 't', expires_in: 9, scope: 'openid' }, 'Manca il permesso'], [{ type: 'popup_closed' }, 'chiusa prima']]) { g2.login = () => r; await p.getByRole('button', { name: 'Accedi' }).click(); await p.has(t); await p.idle(); }
+  });
+  await test('installata: si apre e salva senza rete', async () => {
+    const g3 = fakeGoogle(), p = await device(g3, { sw: 'allow' }); all.push(p); await p.login();
+    await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(300);
+    await p.context().setOffline(true); await p.reload(); await p.locator('.big').waitFor();
+    eq(await p.evaluate(() => document.fonts.check('17px "Host Grotesk"')), true);
+    await p.add('9', 'Spesa'); await p.has('Invia 1');
+  });
+  await test('schermi piccoli: niente fuori dal bordo, Salva sempre visibile', async () => {
+    for (const viewport of [{ width: 360, height: 616 }, { width: 393, height: 780 }, { width: 960, height: 640 }]) {
+      const g4 = fakeGoogle(), p = await device(g4, { viewport }); all.push(p); await p.login();
+      if (viewport.width < 960) await p.getByRole('button', { name: 'Aggiungi movimento' }).click();
+      await p.locator('#entry button[type=submit]').waitFor(); const box = await p.locator('#entry button[type=submit]').boundingBox(); assert.ok(box.y + box.height <= viewport.height, `Salva a ${box.y + box.height}`);
+      eq(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await p.shot(`11-${viewport.width}`);
+    }
+  });
+  for (const p of all) eq(p.problems, []);
+  console.log('ok  nessun errore o blocco di sicurezza');
+} finally { await browser.close(); close(); }
