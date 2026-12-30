@@ -11,4 +11,4 @@ Web app installabile (PWA) per tracciare spese ed entrate. I dati stanno in un f
 - `js/config.js` impostazioni
 
 Prima di pubblicare: `node tools/versione.mjs`, poi `npm test` (serve Playwright).
-Carattere: Instrument Sans, in versione stretta per i numeri, licenza SIL OFL (`fonts/OFL.txt`).
+Carattere: Gabarito, più pieno nei numeri, licenza SIL OFL (`fonts/OFL.txt`).

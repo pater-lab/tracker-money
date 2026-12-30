@@ -162,15 +162,16 @@ try {
     const save = await phone.locator('#entry .actions').boundingBox(); assert.ok(save.y + save.height <= 480, 'Salva resta in vista'); await phone.shot('19-tastiera'); await phone.setViewportSize(PHONE); await phone.locator('#entry').getByRole('button', { name: 'Chiudi' }).click();
   });
   await test('andamento e storico', async () => {
-    await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.has('Spese giorno per giorno');
+    await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio, finora'); assert.ok(!/Di questo passo|prevision/i.test(await phone.locator('#view').innerText())); await phone.has('Spese giorno per giorno');
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); await day.focus(); await phone.keyboard.press('Home'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
     const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');
     await phone.tab('Mese');
     await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
-    await phone.tab('Andamento'); const guess = await phone.big();
-    await phone.getByRole('button', { name: /^Totale 2027/ }).click(); await phone.has('Messi da parte nel 2027'); eq(await phone.big(), '0', 'gennaio non è ancora chiuso');
-    await phone.has(`Con gennaio arrivi a circa ${guess} CHF`); await phone.has('entra nel totale quando registri'); await phone.shot('9-storico-2027');
+    await phone.tab('Andamento'); const sums = (t) => rows(g).filter((r) => r[1] === t && typeof r[0] === 'number' && r[0] >= 46372).reduce((n, r) => n + r[3], 0), now = (sums('entrata') - sums('uscita') - 1400).toFixed(2).replace('.00', '').replace(/\B(?=(\d{3})+(?!\d))/, '’');
+    eq(await phone.big(), now, 'entrate meno spese e fisse');
+    await phone.getByRole('button', { name: /^Totale 2027/ }).click(); await phone.has('Messi da parte nel 2027'); eq(await phone.big(), now, 'gennaio conta subito'); await phone.locator('.months').getByText('In corso').waitFor();
+    await phone.shot('9-storico-2027');
     await phone.getByRole('button', { name: '2026', exact: true }).click(); await phone.has('Messi da parte nel 2026');
     eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.locator('.months').getByRole('button', { name: /^Dicembre/ }).click(); await phone.has('Totale 3’900'); await phone.locator('.part').first().waitFor(); eq((await phone.locator('.part').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Entrate 4’000CHF', 'Spese −100CHF', 'Spesa 100CHF']); assert.match(await phone.locator('.months .chart .read').innerText(), /^100 CHF\s+al 15 dicembre/); await phone.shot('9-storico');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle();
@@ -235,7 +236,7 @@ try {
     const g3 = fakeGoogle(), p = await device(g3, { sw: 'allow' }); all.push(p); await p.login();
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(300);
     await p.context().setOffline(true); await p.reload(); await p.locator('.big').waitFor();
-    eq(await p.evaluate(() => document.fonts.check('17px "Instrument Sans"')), true);
+    eq(await p.evaluate(() => document.fonts.check('17px "Gabarito"')), true);
     await p.add('9', 'Spesa'); await p.has('Invia 1');
   });
   await test('import da file: anteprima, niente doppioni, si può annullare', async () => {

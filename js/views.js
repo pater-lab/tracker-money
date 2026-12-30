@@ -84,14 +84,14 @@ export function movimenti(S, ui, act) {
 }
 
 export function andamento(S, ui, act) {
-  const gap = Math.round(S.forecast - S.planned), year = periodYear(S.current), saved = savings(S.closed, year, S.expected);
+  const waiting = S.due.some((d) => d.key === S.current), year = periodYear(S.current), saved = savings(S.months, year);
   const parts = [['Fisse', S.fixed], ['Spese', S.spent], ['Restano', S.saved]];
   return [
     title('Andamento', button('Storico', () => act.go('storico'), { class: 'text' })),
     !S.income ? lead('Registra lo stipendio', 'per vedere quanto metti da parte.', act.addSalary)
-      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `${!S.early ? 'Di questo passo' : S.budget ? 'Se rispetti il budget' : 'Senza contare le spese'} metti da parte`), big(Math.round(S.forecast)),
-        h('p', { class: 'small dim' }, S.early ? 'Tra qualche giorno vedrai la stima sul tuo ritmo' : !S.budget ? 'Entrate, meno fisse e spese previste' : !gap ? 'In linea con il budget' : `${money(Math.abs(gap))} CHF in ${gap < 0 ? 'meno' : 'più'} del previsto`)),
-    h('button', { type: 'button', class: 'move total', onclick: () => act.go('storico') }, h('span', {}, `Totale ${year}`, h('small', {}, saved.months.some((m) => !m.next) ? 'Avanzati finora' : `Parte a fine ${periodName(S.current).toLowerCase()}`)), h('span', { class: 'value' }, chf(saved.total)), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')),
+      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `Messi da parte in ${periodName(S.current).toLowerCase()}, finora`), big(S.saved),
+        h('p', { class: 'small dim' }, `Già tolte spese e fisse${waiting ? ', anche da confermare' : ''}`)),
+    h('button', { type: 'button', class: 'move total', onclick: () => act.go('storico') }, h('span', {}, `Totale ${year}`, h('small', {}, saved.months.length > 1 ? `${saved.months.length} mesi sommati` : `Per ora solo ${periodName(S.current).toLowerCase()}`)), h('span', { class: 'value' }, chf(saved.total)), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')),
     h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
     h('section', { class: 'split' }, h('div', { class: 'row' }, h('h2', {}, 'Dove vanno le entrate'), h('span', { class: 'small dim' }, `${money(S.income)} CHF`)), h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),
       h('div', { class: 'keys3' }, parts.map(([n, v]) => h('div', { class: n.toLowerCase() }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)), S.income ? h('span', { class: 'small dim' }, `${Math.round(v / S.income * 100)}%`) : null)))),
@@ -101,19 +101,19 @@ export function andamento(S, ui, act) {
 // Il totale che cresce di mese in mese. Ogni mese si apre e mostra da dove viene il suo avanzo.
 export function storico(S, ui, act) {
   const now = periodYear(S.current), years = [...new Set([now, ...S.closed.map((p) => periodYear(p.key))])].sort().reverse(), year = years.includes(ui.year) ? ui.year : now;
-  const { total, months } = savings(S.closed, year, S.expected), closed = months.filter((m) => !m.next), next = months.find((m) => m.next), chosen = months.find((m) => m.key === ui.open) ?? months.at(-1);
+  const { total, months } = savings(S.months, year), chosen = months.find((m) => m.key === ui.open) ?? months.at(-1);
   const signed = (n) => `${n > 0 ? '+' : ''}${money(n)}`, line = (name, v, strong) => h('div', { class: `part${strong ? ' strong' : ''}` }, strong ? null : badge(name), h('span', {}, name), h('span', {}, chf(v)));
   return [
     title('Storico', button('Chiudi', () => act.go('andamento'), { class: 'text' })),
     years.length > 1 ? h('div', { class: 'row', style: { justifyContent: 'start', gap: '24px' } }, years.map((y) => button(String(y), () => act.year(y), { class: 'text', 'aria-pressed': String(y === year) }))) : null,
     h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), big(total),
-      h('p', { class: 'small dim' }, next ? `Con ${periodName(next.key).toLowerCase()} arrivi a circa ${money(Math.round(next.total))} CHF` : closed.length ? `Entrate ${money(sum(closed.map((p) => p.income)))}, uscite ${money(sum(closed.map((p) => p.spent + p.fixed)))}` : 'Registra lo stipendio per vedere la previsione')),
-    months.length ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, h('b', {}, `${signed(chosen.saved)} CHF`), ` in ${periodName(chosen.key).toLowerCase()}${chosen.next ? ', previsione' : ''}`, h('span', {}, `totale ${money(chosen.next ? Math.round(chosen.total) : chosen.total)}`)), yearChart(months, chosen, act.month)) : null,
-    h('section', { class: 'section' }, h('h2', {}, 'Mese per mese'), closed.length ? null : h('p', { class: 'small dim', style: { padding: '12px 0' } }, `${periodName(S.current)} entra nel totale quando registri il prossimo stipendio.`),
-      h('div', { class: 'months' }, [...closed].reverse().map((p) => h('div', {}, h('button', { type: 'button', class: 'move', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
-        h('span', {}, periodName(p.key), h('small', {}, `Totale ${money(p.total)}`)), h('span', { class: p.saved < 0 ? 'minus' : 'in' }, signed(p.saved), h('i', { class: 'cur' }, 'CHF'))),
+      h('p', { class: 'small dim' }, months.length ? `Entrate ${money(sum(months.map((p) => p.income)))}, uscite ${money(sum(months.map((p) => sum([p.spent, p.fixed]))))}` : 'Si parte dal prossimo stipendio che registri')),
+    months.length ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, h('b', {}, `${signed(chosen.saved)} CHF`), ` in ${periodName(chosen.key).toLowerCase()}${chosen.now ? ', finora' : ''}`, h('span', {}, `totale ${money(chosen.total)}`)), yearChart(months, chosen, act.month)) : null,
+    months.length ? h('section', { class: 'section' }, h('h2', {}, 'Mese per mese'),
+      h('div', { class: 'months' }, [...months].reverse().map((p) => h('div', {}, h('button', { type: 'button', class: 'move', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
+        h('span', {}, periodName(p.key), h('small', {}, p.now ? 'In corso' : `Totale ${money(p.total)}`)), h('span', { class: p.saved < 0 ? 'minus' : 'in' }, signed(p.saved), h('i', { class: 'cur' }, 'CHF'))),
       ui.open === p.key ? h('div', { class: 'parts-list' }, line('Entrate', p.income, true), p.fixed ? line('Fisse', -p.fixed, true) : null, p.spent ? line('Spese', -p.spent, true) : null,
-        [...spentBy(S.byPeriod.get(p.key))].sort((a, b) => b[1] - a[1]).map(([n, v]) => line(n, v)), p.spent ? spendChart(S.chart(p.key)) : null) : null)))),
+        [...spentBy(S.byPeriod.get(p.key))].sort((a, b) => b[1] - a[1]).map(([n, v]) => line(n, v)), p.spent ? spendChart(S.chart(p.key)) : null) : null)))) : null,
   ];
 }
 

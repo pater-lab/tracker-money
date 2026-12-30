@@ -46,7 +46,7 @@ export function yearChart(months, chosen, onpick) {
     if (!m) return h('div', { class: 'col' }, h('span', { class: 'stack' }), text);
     const from = m.total - m.saved, same = from * m.total <= 0 ? 0 : Math.abs(from) < Math.abs(m.total) ? from : m.total;
     return h('button', { type: 'button', class: 'col', 'data-key': `mese-${m.key}`, 'aria-pressed': String(m === chosen), onclick: () => onpick(m.key),
-      'aria-label': `${periodName(m.key)}${m.next ? ', previsione' : ''}: ${money(m.saved)} franchi, totale ${money(m.total)}` },
-    h('span', { class: 'stack' }, lo < 0 ? h('i', { class: 'zero', style: { bottom: `${-lo / span * 100}%` } }) : null, block(0, same, 'base'), block(from, m.total, m.next ? 'next' : m.saved < 0 ? 'less' : 'more')), text);
+      'aria-label': `${periodName(m.key)}${m.now ? ', in corso' : ''}: ${money(m.saved)} franchi, totale ${money(m.total)}` },
+    h('span', { class: 'stack' }, lo < 0 ? h('i', { class: 'zero', style: { bottom: `${-lo / span * 100}%` } }) : null, block(0, same, 'base'), block(from, m.total, m.saved < 0 ? 'less' : m.now ? 'now' : 'more')), text);
   }));
 }

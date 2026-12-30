@@ -33,7 +33,7 @@ const rows = [pay('2026-12-16'), out('2026-12-17', 120), out('2026-12-23', 210, 
 let s = c.summarize(rows, cats, '2026-12-30');
 eq([s.start, s.next, s.elapsed, s.length, s.daysLeft], ['2026-12-16', '2027-01-25', 15, 40, 26]);
 eq([s.budget, s.spent, s.left, s.daily, s.income, s.fixed, s.saved], [2030, 845, 1185, 45.57, 5000, 1400, 2755]);
-eq([Math.round(s.forecast), s.planned, s.early], [1347, 1570, false]);
+eq(s.planned, 1570);
 eq(s.cats.map((x) => x.left), [180, 190, 815]);
 eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
 eq(s.byPeriod.get(s.current).length, 4);
@@ -56,26 +56,29 @@ s = c.summarize([...rows, fix('2026-12-28', 1450.5), fix('2026-12-28', 0, 'Telef
 eq([s.fixed, s.due], [1450.5, []]);
 // Mese nuovo: gennaio tiene i suoi importi anche se poi cambia il previsto, e ricorda la fissa dimenticata
 s = c.summarize([...rows, fix('2026-12-28', 1450.5), pay('2027-01-25')], cats.map((x) => ({ ...x, budget: x.budget * 2 })), '2027-01-26');
-eq([s.fixed, s.closed.at(-1).fixed, s.closed.at(-1).saved, s.closed[0].fixed], [2900, 1450.5, 2704.5, 0]);
+eq([s.fixed, s.closed.at(-1).fixed, s.closed.at(-1).saved, s.closed[0].fixed], [2900, 1550.5, 2604.5, 0], 'la fissa dimenticata resta contata finché si può confermare');
 eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2027-01-24', ['Telefono']], [K(2027, 2), '2027-01-26', ['Affitto', 'Telefono']]]);
 cats.pop();
-// Totale dell'anno: si sommano solo i mesi chiusi; quello in corso entra come previsione. Un mese in perdita lo fa scendere.
+// Totale dell'anno: mesi chiusi più quello in corso con la cifra di adesso. Un mese in perdita lo fa scendere.
 const sv = [[K(2026, 12), 50], [K(2027, 1), 1000.1], [K(2027, 2), -300.2], [K(2027, 3), 200.3]].map(([key, saved]) => ({ key, saved }));
-let y = c.savings(sv, 2027, { key: K(2027, 4), saved: 600 });
-eq([y.total, y.months.map((m) => m.total), y.months.at(-1).next], [900.2, [1000.1, 699.9, 900.2, 1500.2], true]);
-y = c.savings(sv, 2026, { key: K(2027, 4), saved: 600 }); eq([y.total, y.months.length], [50, 1], 'la previsione resta nel suo anno');
-eq(c.savings([], 2027), { year: 2027, total: 0, months: [] });
-s = c.summarize([...rows, fix('2026-12-28', 1450.5), pay('2027-01-25', 4000), out('2027-01-26', 100)], cats, '2027-02-10');
-y = c.savings(s.closed, 2027, s.expected); eq([y.total, y.total], [s.closed.at(-1).saved, 2704.5]); eq(y.months.at(-1).saved, Math.round(s.forecast));
+let y = c.savings(sv, 2027); eq([y.total, y.months.map((m) => m.total)], [900.2, [1000.1, 699.9, 900.2]]);
+eq(c.savings(sv, 2026).total, 50); eq(c.savings([], 2027), { year: 2027, total: 0, months: [] });
+// La cifra segue le spese, e al nuovo stipendio si blocca: stesso valore prima e dopo, con le fisse confermate o no
+for (const extra of [[], [fix('2026-12-28', 1450.5)]]) {
+  const jan = [...rows, ...extra], a = c.summarize(jan, cats, '2027-01-24'), b = c.summarize([...jan, out('2027-01-24', 55.5)], cats, '2027-01-24');
+  eq([a.months.at(-1).now, a.months.at(-1).saved, c.sum([a.saved, -b.saved])], [true, a.saved, 55.5]);
+  const feb = c.summarize([...jan, out('2027-01-24', 55.5), pay('2027-01-25', 4000), out('2027-01-26', 100)], cats, '2027-01-26'); y = c.savings(feb.months, 2027);
+  eq([y.months[0].saved, y.months[0].now, y.total], [b.saved, undefined, c.sum([b.saved, 4000, -100, -1400])]);
+}
+s = c.summarize([...rows, pay('2027-01-25', 4000), out('2027-01-26', 100)], cats, '2027-02-10');
 eq([s.pace('Spesa'), s.usual('Spesa'), s.usual('Auto')], [Math.round(100 / 17 * 31), 120, 210]);
-s = c.summarize([pay('2026-12-29')], cats.map((x) => ({ ...x, budget: 0 })), '2026-12-30'); eq([s.expected, s.pace('Spesa'), s.usual('Spesa')], [null, null, null], 'primi giorni senza budget: nessuna previsione');
-eq(c.summarize([out('2026-12-30', 5)], cats, '2026-12-30').expected, null, 'senza stipendio nessuna previsione');
+s = c.summarize([pay('2026-12-29')], cats, '2026-12-30'); eq([s.pace('Spesa'), s.usual('Spesa')], [null, null], 'nei primi giorni nessun ritmo');
+eq(c.summarize([out('2026-12-30', 5)], cats, '2026-12-30').months, [], 'senza stipendio il mese non entra nel totale');
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
 eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3, moves: 2 }, 199.7, -2]);
 eq(s.daily, 199.7);
 eq(c.summarize([out('2026-12-30', 500)], [cats[0]], '2026-12-30').daily, 0);
-eq(c.summarize([pay('2026-12-29')], cats, '2026-12-30').early, true);
 
 // Ordine delle categorie: quello scelto, le sconosciute prima di Extra
 eq(c.inOrder(['Extra', 'Barca', 'Salute', 'Regali', 'Attività generali', 'Cibo lavoro', 'cibo fuori', 'Macchina', 'Spesa'].map((nome) => ({ nome }))).map((x) => x.nome), ['Spesa', 'Macchina', 'cibo fuori', 'Cibo lavoro', 'Attività generali', 'Regali', 'Salute', 'Barca', 'Extra']);
