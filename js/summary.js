@@ -35,7 +35,7 @@ function tiles(S, ui, act, d) {
   const boxes = mosaic(list.map((c) => ({ c, weight: Math.min(Math.max(c.spent, total * 0.065), total * 0.45) })), pc.matches ? 2.3 : 1.1);
   return [h('div', { class: 'tile rest' }, h('span', {}, d.top), figure(d.value), h('span', { class: 'small' }, used(d))),
     h('div', { class: `mosaic${d.sel ? ' picking' : ''}` }, boxes.map(({ c, x, y, w, h: t }, i) => h('div', { class: 'cell', style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${t}%` } },
-      h('button', { type: 'button', class: `tile${i < 3 ? ' top' : ''}${t < 26 ? ' flat' : ''}${w < (pc.matches ? 13 : 27) ? ' tiny' : ''}`, 'aria-pressed': String(d.sel?.name === c.name), 'aria-label': `${c.name}, ${money(Math.round(c.spent))} franchi`, onclick: () => act.select(c.name) },
+      h('button', { type: 'button', class: `tile${i < 3 ? ' top' : ''}${t < 26 ? ' flat' : ''}${w < (pc.matches ? 13 : t < 26 ? 34 : 27) ? ' tiny' : ''}`, 'aria-pressed': String(d.sel?.name === c.name), 'aria-label': `${c.name}, ${money(Math.round(c.spent))} franchi`, onclick: () => act.select(c.name) },
         mark(c.name), h('span', { class: 'what' }, h('span', { class: 'name' }, c.name), h('b', {}, money(Math.round(c.spent)), cur()))))))];
 }
 
