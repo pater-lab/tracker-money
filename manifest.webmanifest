@@ -1,6 +1,6 @@
 {
   "name": "Tracker spese",
-  "short_name": "Spese",
+  "short_name": "Tracker spese",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
