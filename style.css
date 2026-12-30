@@ -153,14 +153,14 @@ body::before { content: ''; position: fixed; z-index: -1; inset: 0; background: 
 @media (max-width: 959px) { .chart .read { font-size: 14px; } }
 .chart .read b { font-weight: 400; color: var(--ink); }
 .chart .read span { margin-left: auto; }
-.plot { position: relative; height: 200px; margin: 12px 0 6px; border-bottom: 1px solid var(--edge); }
+.plot { position: relative; height: 200px; margin: 32px 0 6px; border-bottom: 1px solid var(--edge); }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot svg * { vector-effect: non-scaling-stroke; }
 .plot .grid { stroke: var(--line); stroke-width: 1; }
 .plot svg .limit { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 4 4; }
 .plot .area { fill: var(--blue); fill-opacity: .14; }
 .plot .line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; min-height: 0; }
-.plot .tick { position: absolute; left: 0; transform: translateY(-100%); font-size: 13px; color: var(--dim); pointer-events: none; }
+.plot .tick { position: absolute; left: 0; transform: translateY(-100%); font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--dim); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); pointer-events: none; }
 .plot .tick.limit { left: auto; right: 0; }
 .plot .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: var(--blue); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
 .plot .rule { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--edge); pointer-events: none; }

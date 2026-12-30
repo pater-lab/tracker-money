@@ -5,7 +5,7 @@ import { MONTHS, money, shortDate, longDate, periodName } from './calc.js';
 // Tacche tonde: 1, 2 o 5 seguito da zeri, al massimo quattro.
 function ticks(top) {
   const raw = top / 4, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((n) => n * unit).find((s) => s >= raw);
-  return [1, 2, 3, 4].map((n) => n * step).filter((v) => v <= top * 1.02);
+  return [1, 2, 3, 4].map((n) => n * step).filter((v) => v <= top);
 }
 
 // days: [{ date, spent, total }] fino a oggi; length: giorni di tutto il mese; end: ultimo giorno del mese.

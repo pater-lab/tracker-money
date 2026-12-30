@@ -166,6 +166,18 @@ try {
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); await day.focus(); await phone.keyboard.press('Home'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
     const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');
+    // Le etichette del grafico non toccano mai la riga sopra, né tra loro, con qualsiasi cifra e budget.
+    eq(await phone.evaluate(async () => {
+      const { spendChart } = await import(new URL('js/chart.js', document.baseURI)), box = document.querySelector('.chart').parentElement, bad = [];
+      for (const total of [0, 3, 18.4, 99, 463, 926, 1822.69, 1852, 1968, 2499, 4630, 9259, 12345.67, 99999]) for (const budget of [0, 50, 500, 2000, 2300, 10000]) {
+        const chart = spendChart({ days: [{ date: '2026-12-15', spent: 0, total: 0 }, { date: '2026-12-30', spent: total, total }], length: 41, end: '2027-01-24', budget }); box.append(chart);
+        const r = (e) => e.getBoundingClientRect(), hit = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom - .5 && y.top < x.bottom - .5;
+        const labels = [...chart.querySelectorAll('.read, .tick')].map(r), foot = r(chart.lastChild); labels.push(foot);
+        if (labels.some((x, i) => labels.some((y, j) => j > i && hit(x, y)))) bad.push([total, budget]);
+        chart.remove();
+      }
+      return bad;
+    }), []);
     await phone.tab('Mese');
     await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
     await phone.tab('Andamento'); const sums = (t) => rows(g).filter((r) => r[1] === t && typeof r[0] === 'number' && r[0] >= 46372).reduce((n, r) => n + r[3], 0), now = (sums('entrata') - sums('uscita') - 1400).toFixed(2).replace('.00', '').replace(/\B(?=(\d{3})+(?!\d))/, '’');
