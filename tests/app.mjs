@@ -187,10 +187,10 @@ try {
     await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
     await phone.tab('Andamento'); const sums = (t) => rows(g).filter((r) => r[1] === t && typeof r[0] === 'number' && r[0] >= 46372).reduce((n, r) => n + r[3], 0), now = (sums('entrata') - sums('uscita') - 1400).toFixed(2).replace('.00', '').replace(/\B(?=(\d{3})+(?!\d))/, '’');
     eq(await phone.big(), now, 'entrate meno spese e fisse');
-    await phone.getByRole('button', { name: /^Totale 2027/ }).click(); await phone.has('Messi da parte nel 2027'); eq(await phone.big(), now, 'gennaio conta subito'); await phone.locator('.months').getByText('In corso').waitFor();
+    await phone.getByRole('button', { name: /^Totale 2027/ }).click(); await phone.has('Messi da parte nel 2027'); eq(await phone.big(), now, 'gennaio conta subito'); await phone.has('Da dove viene, gennaio'); eq(await phone.locator('.year').count(), 0, 'con un mese solo la cifra si vede una volta'); await phone.locator('.part').first().waitFor();
     await phone.shot('9-storico-2027');
     await phone.getByRole('button', { name: '2026', exact: true }).click(); await phone.has('Messi da parte nel 2026');
-    eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.locator('.months').getByRole('button', { name: /^Dicembre/ }).click(); await phone.has('Totale 3’900'); await phone.locator('.part').first().waitFor(); eq((await phone.locator('.part').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Entrate 4’000CHF', 'Spese −100CHF', 'Spesa 100CHF']); assert.match(await phone.locator('.months .chart .read').innerText(), /^100 CHF\s+al 15 dicembre/); await phone.shot('9-storico');
+    eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.has('Da dove viene, dicembre'); await phone.locator('.part').first().waitFor(); eq((await phone.locator('.part').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Entrate 4’000CHF', 'Spese −100CHF', 'Spesa 100CHF']); assert.match(await phone.locator('.months .chart .read').innerText(), /^100 CHF\s+al 15 dicembre/); await phone.shot('9-storico');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle();
     for (const t of ['Andamento', 'Movimenti', 'Budget', 'Storico']) { await pc.tab(t); await pc.shot(`10-pc-${t.toLowerCase()}`); }
   });
@@ -214,8 +214,13 @@ try {
     await phone.getByRole('button', { name: 'Pagata Palestra' }).click(); await f(phone).getByRole('button', { name: 'Salta' }).click(); await phone.idle(); await phone.has('Saltata · Palestra');
     eq(fixed(), [['Affitto', 1400], ['Telefono', 505], ['Palestra', 0]]);
     assert.ok(!(await phone.locator('.due').count())); await phone.has('più 1’905 CHF di fisse'); await phone.shot('16-fisse-fatte');
+    { // le fisse pagate stanno in una riga sola e non entrano nei totali dei giorni: sommati danno la cifra in alto
+      const num = (t) => Number(t.replace(/[^\d.]/g, '')); await phone.has('2 fisse pagate'); eq(await phone.locator('.day + .card').getByText('Affitto').count(), 0);
+      const perDay = (await phone.locator('.day > span:last-child').allInnerTexts()).filter((x) => /\d/.test(x)).map(num); eq(Math.round(perDay.reduce((a, b) => a + b, 0) * 100) / 100, num(await phone.big()), 'giorni e totale coincidono');
+      await phone.getByRole('button', { name: /^2 fisse pagate/ }).click(); await phone.waitForTimeout(80); eq(await phone.big(), '1’905'); await phone.getByRole('button', { name: /^Affitto/ }).waitFor(); await phone.getByRole('button', { name: 'Tutti', exact: true }).click(); await phone.waitForTimeout(80);
+    }
     await phone.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await phone.waitForTimeout(50); await phone.idle(); await phone.getByRole('button', { name: 'Pagata Palestra' }).waitFor();
-    await phone.getByRole('button', { name: /^Telefono/ }).click(); await f(phone).getByRole('button', { name: 'Elimina' }).click(); await phone.idle();
+    await phone.getByRole('button', { name: /^2 fisse pagate/ }).click(); await phone.getByRole('button', { name: /^Telefono/ }).click(); await f(phone).getByRole('button', { name: 'Elimina' }).click(); await phone.idle(); await phone.getByRole('button', { name: 'Tutti', exact: true }).click(); await phone.waitForTimeout(80);
     await phone.getByRole('button', { name: 'Pagata Telefono' }).click(); await phone.idle(); eq(fixed(), [['Affitto', 1400], ['Telefono', 50]]);
     await phone.tab('Mese'); eq(await phone.big(), left, 'le fisse non toccano il budget'); await phone.has('Una spesa fissa da confermare');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle(); await pc.tab('Budget');

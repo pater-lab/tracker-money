@@ -136,3 +136,4 @@ body::before { display: none; }
 .orbs:has(.rest) .orb.top2:not(.lead):not([aria-pressed=true]) { background: var(--mid); }
 .orbs .orb:not(.rest)[aria-pressed=true] { box-shadow: 0 0 0 4px var(--blue), 0 0 0 8px #fff; } .orb[aria-pressed=true]::after { display: none; }
 @media (min-width: 960px) { .orbs:has(.rest) { height: clamp(380px, 56dvh, 560px); } }
+.move > .stack + span + span:not(:last-child) { flex: none; }

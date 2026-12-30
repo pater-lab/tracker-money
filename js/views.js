@@ -63,7 +63,9 @@ export function movimenti(S, ui, act) {
   const filters = [null, ...names, ...Object.keys(KINDS).filter((k) => all.some((m) => m.tipo === KINDS[k]))], now = today();
   const due = !ui.filter || ui.filter === 'Fisse' ? S.due.find((d) => d.key === key) : null, t = totals(rows), one = ui.filter && !(ui.filter in KINDS);
   if (ui.filter && !filters.includes(ui.filter)) filters.push(ui.filter);
-  const days = [...new Set(rows.map((m) => m.data))].sort().reverse();
+  // In "Tutti" le fisse già registrate stanno in una riga sola, che apre il loro elenco: i totali dei giorni restano quelli di Andamento.
+  const fixed = ui.filter ? [] : rows.filter((m) => m.tipo === 'fissa'), paid = fixed.filter((m) => m.importo), listed = ui.filter ? rows : rows.filter((m) => m.tipo !== 'fissa');
+  const days = [...new Set(listed.map((m) => m.data))].sort().reverse();
   const step = (d, text, say) => button(text, () => act.period(keys[i + d]), { class: 'text', 'aria-label': say, disabled: !keys[i + d], style: { minWidth: '44px', textAlign: 'center', visibility: keys[i + d] ? 'visible' : 'hidden' } });
   return [
     field(h('header', { class: 'keep' }, h('h1', {}, 'Movimenti'), h('div', { class: 'row', style: { gap: '4px' } }, step(-1, '‹', 'Mese precedente'), h('span', { class: 'small' }, label(key)), step(1, '›', 'Mese successivo'))),
@@ -75,6 +77,8 @@ export function movimenti(S, ui, act) {
       h('div', { class: 'card' }, due.items.map((c) => h('div', { class: 'move' },
         h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, badge(c.nome), h('span', {}, c.nome, h('small', {}, 'Cambia o salta')), h('span', {}, c.budget ? chf(c.budget) : '')),
         button('Pagata', () => act.payFixed(c, due), { class: 'chip', 'aria-label': `Pagata ${c.nome}` }))))) : null,
+    fixed.length ? h('div', { class: 'card' }, h('button', { type: 'button', class: 'move', onclick: () => act.filter('Fisse') }, h('span', { class: 'stack', 'aria-hidden': 'true' }, (paid.length ? paid : fixed).slice(0, 3).map((m) => badge(m.categoria))),
+      h('span', {}, paid.length > 1 ? `${paid.length} fisse pagate` : paid.length ? 'Una fissa pagata' : 'Fisse saltate'), h('span', {}, paid.length ? chf(t.fixed) : ''), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›'))) : null,
     // Dentro una categoria il nome si sa già: al suo posto il giorno, scritto una volta sola. Con più spese, accanto c'è il totale del giorno.
     one ? h('div', { class: `plainlist${rows.length ? ' card' : ''}` }, days.map((d) => {
       const list = rows.filter((m) => m.data === d).sort(newest), many = list.length > 1, name = dayLabel(d, now);
@@ -83,7 +87,7 @@ export function movimenti(S, ui, act) {
           many ? null : h('span', { class: 'when' }, name), h('span', { class: 'dim' }, m.commento), h('span', {}, chf(m.importo))), noteBox(m, ui, act)])];
     }).flat(3), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
     : h('div', {}, days.map((d) => {
-      const list = rows.filter((m) => m.data === d).sort(newest), day = totals(list), spent = sum([day.spent, day.fixed]);
+      const list = listed.filter((m) => m.data === d).sort(newest), day = totals(list), spent = sum([day.spent, day.fixed]);
       return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? chf(spent) : '')),
         h('div', { class: 'card' }, list.map((m) => [h('button', { type: 'button', class: 'move', ...opens(m, ui, act) }, badge(m.categoria), h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
           h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? [m.tipo === 'entrata' ? '+' : '', chf(m.importo)].flat() : 'Saltata')), noteBox(m, ui, act)]).flat())];
@@ -110,18 +114,18 @@ export function andamento(S, ui, act) {
 // Il totale che cresce di mese in mese. Ogni mese si apre e mostra da dove viene il suo avanzo.
 export function storico(S, ui, act) {
   const now = periodYear(S.current), years = [...new Set([now, ...S.closed.map((p) => periodYear(p.key))])].sort().reverse(), year = years.includes(ui.year) ? ui.year : now;
-  const { total, months } = savings(S.months, year), chosen = months.find((m) => m.key === ui.open) ?? months.at(-1);
+  const { total, months } = savings(S.months, year), chosen = months.find((m) => m.key === ui.open) ?? months.at(-1), single = months.length === 1; // un mese solo: la cifra è già in alto, sotto c'è subito da dove viene
   const signed = (n) => `${n > 0 ? '+' : ''}${money(n)}`, line = (name, v, strong) => h('div', { class: `part${strong ? ' strong' : ''}` }, strong ? null : badge(name), h('span', {}, name), h('span', {}, chf(v)));
   return [
     field(title('Storico', button('Chiudi', () => act.go('andamento'), { class: 'text' })),
     years.length > 1 ? h('div', { class: 'row', style: { justifyContent: 'start', gap: '24px' } }, years.map((y) => button(String(y), () => act.year(y), { class: 'text', 'aria-pressed': String(y === year) }))) : null,
     h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), big(total),
       h('p', { class: 'small dim' }, months.length ? `Entrate ${money(sum(months.map((p) => p.income)))}, uscite ${money(sum(months.map((p) => sum([p.spent, p.fixed]))))}` : 'Si parte dal prossimo stipendio che registri')),
-    months.length ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, reading([`${signed(chosen.saved)} CHF`, `in ${periodName(chosen.key).toLowerCase()}${chosen.now ? ', finora' : ''}`], [`${money(chosen.total)} CHF`, 'totale'])), yearChart(months, chosen, act.month)) : null),
-    sheet(months.length ? h('section', { class: 'section' }, h('h2', {}, 'Mese per mese'),
-      h('div', { class: 'months' }, [...months].reverse().map((p) => h('div', {}, h('button', { type: 'button', class: 'move', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
+    months.length > 1 ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, reading([`${signed(chosen.saved)} CHF`, `in ${periodName(chosen.key).toLowerCase()}${chosen.now ? ', finora' : ''}`], [`${money(chosen.total)} CHF`, 'totale'])), yearChart(months, chosen, act.month)) : null),
+    sheet(months.length ? h('section', { class: 'section' }, h('h2', {}, single ? `Da dove viene, ${periodName(chosen.key).toLowerCase()}` : 'Mese per mese'),
+      h('div', { class: 'months' }, [...months].reverse().map((p) => h('div', {}, single ? null : h('button', { type: 'button', class: 'move', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
         h('span', {}, periodName(p.key), h('small', {}, p.now ? 'In corso' : `Totale ${money(p.total)}`)), h('span', { class: p.saved < 0 ? 'minus' : 'in' }, signed(p.saved), h('i', { class: 'cur' }, 'CHF'))),
-      ui.open === p.key ? h('div', { class: 'parts-list' }, line('Entrate', p.income, true), p.fixed ? line('Fisse', -p.fixed, true) : null, p.spent ? line('Spese', -p.spent, true) : null,
+      single || ui.open === p.key ? h('div', { class: 'parts-list' }, line('Entrate', p.income, true), p.fixed ? line('Fisse', -p.fixed, true) : null, p.spent ? line('Spese', -p.spent, true) : null,
         [...spentBy(S.byPeriod.get(p.key))].sort((a, b) => b[1] - a[1]).map(([n, v]) => line(n, v)), p.spent ? spendChart(S.chart(p.key)) : null) : null)))) : null),
   ];
 }
