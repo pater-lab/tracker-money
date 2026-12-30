@@ -70,6 +70,8 @@ export function createOrbs({ onTap = () => {} } = {}) {
       o.b.style.setProperty('--fs', `${fontFor(o.text, o.r).toFixed(1)}px`);
       o.b.className = `orb${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}`;
     });
+    const most = Math.max(1, ...list.map((o) => o.value)); // chi pesa di più è più luminosa
+    list.forEach((o) => o.b.style.setProperty('--k', `${Math.round(Math.sqrt(Math.max(0, o.value) / most) * 100)}%`));
     for (let i = 0; i < 400; i++) step(played ? 0 : 1);
     for (const o of list) { o.px = o.x; o.py = o.y; }
     paint();

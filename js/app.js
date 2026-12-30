@@ -5,7 +5,6 @@ import { sync, forgetSheet } from './sync.js';
 import { loadGoogle, hasToken, forgetToken } from './auth.js';
 import { summarize, today, money, parseAmount, inOrder } from './calc.js';
 import { createOrbs } from './orbs.js';
-import { look } from './icons.js';
 import { createEntry } from './entry.js';
 import { readFile, planImport } from './import.js';
 import { h, button } from './dom.js';
@@ -223,8 +222,6 @@ function draw() {
   const row = $('view').querySelector('.scroller'), chosen = row?.querySelector('[aria-pressed=true]');
   if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
   if (orbs.el.isConnected) orbs.update(linked() ? S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null })) : SAMPLE, ui.selected);
-  const tone = entering ? entry.category : ui.selected ?? (screen === 'movimenti' ? ui.filter : null);
-  document.body.style.setProperty('--glow', tone ? look(tone).color : '#7F8CFF');
   countUp();
   renew();
 }

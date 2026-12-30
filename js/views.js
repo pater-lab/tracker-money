@@ -6,7 +6,7 @@ import { money, sum, dayLabel, longDate, periodName, periodYear, today, totals }
 
 const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
 const pct = (n) => `${Math.max(0, Math.min(100, n * 100))}%`;
-const bar = (ratio, over, color) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio), ...(color && !over && { background: color }) } }));
+const bar = (ratio, over) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio) } }));
 const badge = (name) => h('i', { class: 'badge', style: { '--c': look(name).color } }, icon(name));
 const pill = (name, on, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick, ...(name && !(name in KINDS) && { style: { '--c': look(name).color } }) }, name && !(name in KINDS) ? icon(name) : null, name ?? 'Tutti');
 const chf = (n) => [money(n), h('i', { class: 'cur' }, 'CHF')];
@@ -40,7 +40,7 @@ export function mese(S, ui, act) {
     h('section', {}, h('div', { class: 'row small' }, h('h2', { class: 'small' }, 'Categorie'), button('Budget', () => act.go('budget'), { class: 'text phone' })),
       h('div', { class: 'cats' }, S.cats.map((c) => h('button', { type: 'button', class: `cat${sel && sel !== c ? ' off' : ''}`, 'aria-pressed': String(sel === c), onclick: () => act.select(c.name) },
         h('span', { class: 'row' }, h('span', { class: 'who' }, badge(c.name), c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)} CHF` : ' CHF')),
-        bar(c.budget ? c.spent / c.budget : 0, c.spent > c.budget, look(c.name).color))))),
+        bar(c.budget ? c.spent / c.budget : 0, c.spent > c.budget))))),
   ];
 }
 
@@ -83,12 +83,11 @@ export function andamento(S, ui, act) {
   return [
     title('Andamento', button('Storico', () => act.go('storico'), { class: 'text' })),
     !S.income ? lead('Registra lo stipendio', 'per vedere quanto metti da parte.', act.addSalary)
-      : lead(`${S.early ? 'Se rispetti il budget' : 'Di questo passo'} metti da parte ${money(Math.round(S.forecast))} CHF.`,
-        S.early ? 'Tra qualche giorno vedrai la stima sul tuo ritmo.' : !S.budget ? 'Imposta il budget per avere un confronto.' : !gap ? 'Sei in linea con il budget.' : `${money(Math.abs(gap))} in ${gap < 0 ? 'meno' : 'più'} di quanto prevede il budget.`),
+      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `${S.early ? 'Se rispetti il budget' : 'Di questo passo'} metti da parte`), h('div', { class: 'big' }, money(Math.round(S.forecast))),
+        h('p', { class: 'small dim' }, 'CHF · ', S.early ? 'tra qualche giorno vedrai la stima sul tuo ritmo' : !S.budget ? 'imposta il budget per avere un confronto' : !gap ? 'in linea con il budget' : `${money(Math.abs(gap))} in ${gap < 0 ? 'meno' : 'più'} del previsto`)),
     h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
-    h('div', {}, h('div', { class: 'small dim' }, 'Entrate'), h('div', { class: 'value' }, money(S.income))),
-    h('div', { class: 'split' }, h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),
-      h('div', { class: 'keys3' }, parts.map(([n, v]) => h('div', { class: n.toLowerCase() }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)))))),
+    h('section', { class: 'split' }, h('div', { class: 'row' }, h('h2', {}, 'Dove vanno le entrate'), h('span', { class: 'small dim' }, `${money(S.income)} CHF`)), h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),
+      h('div', { class: 'keys3' }, parts.map(([n, v]) => h('div', { class: n.toLowerCase() }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)), S.income ? h('span', { class: 'small dim' }, `${Math.round(v / S.income * 100)}%`) : null)))),
     S.closed.length ? h('section', {}, h('h2', {}, 'Risparmio degli ultimi mesi'), h('p', { class: 'small dim' }, `${label(chosen.key)}: ${money(Math.round(chosen.v))} CHF${chosen.next ? ', previsione' : ''}`),
       h('div', { class: 'bars' }, bars.map((b) => h('button', { type: 'button', class: b.next ? 'next' : '', 'aria-pressed': String(b === chosen), 'aria-label': `${label(b.key)} ${money(Math.round(b.v))} franchi`, onclick: () => act.bar(b.key) },
         h('i', { style: { height: `${Math.max(2, Math.round(b.v / top * 104))}px` } }), periodName(b.key).slice(0, 3).toLowerCase())))) : null,
