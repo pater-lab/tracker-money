@@ -139,17 +139,20 @@ try {
     const hand = g.tab(101).filter((r) => r[4] === 'a mano')[0]; eq(hand[3], 7.9); assert.match(hand[5], /^[0-9a-f-]{36}$/);
     await phone.tab('Movimenti'); await phone.has('a mano');
   });
-  await test('sfere: si toccano, portano ai movimenti senza ripetere la categoria, si trascinano e poi stanno ferme', async () => {
-    await phone.tab('Mese'); await phone.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await phone.waitForTimeout(80);
-    eq(await phone.locator('.orb[aria-pressed=true]').count(), 1); await phone.getByRole('button', { name: /^Vedi i \d+ movimenti/ }).click();
+  await test('corsie e moneta: si toccano, si sfogliano, portano ai movimenti senza ripetere la categoria', async () => {
+    await phone.tab('Mese'); await phone.locator('.lanes').getByRole('button', { name: /^Salute, / }).click(); await phone.waitForTimeout(80);
+    eq(await phone.locator('.lane[aria-pressed=true]').count(), 1); await phone.locator('#view .foot').click();
     const list = phone.locator('.plainlist .move'), n = rows(g).filter((r) => r[2] === 'Salute').length; await list.first().waitFor(); eq(await list.count(), n);
     assert.ok(!/Salute/.test(await phone.locator('.plainlist').innerText())); eq((await phone.locator('.plainlist').innerText()).match(/Oggi/g).length, 1, 'il giorno una volta sola');
     const total = rows(g).filter((r) => r[2] === 'Salute').reduce((t, r) => t + r[3], 0); if (n > 1) assert.match((await phone.locator('.daysum').first().innerText()).replace(/\s+/g, ' '), new RegExp(`^Oggi ?${total.toFixed(2).replace(/\.00$/, '')} ?CHF$`), 'totale del giorno'); await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
     const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(600);
-    const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme'); await m.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { gamma: 30, beta: 80 }))); await m.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await m.waitForTimeout(300); eq(await at(), still, 'ferme anche quando inclini o tocchi'); await m.locator('.orb[aria-pressed=true]').click(); await m.waitForTimeout(100);
-    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 400, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); { const now = await m.locator('.orbs .orb').first().boundingBox(); assert.ok(Math.hypot(now.x + now.width / 2 - 200, now.y + now.height / 2 - 400) < 3, 'segue il dito'); } await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
-    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); { const t = await m.context().newCDPSession(m), b = await m.locator('.orbs .orb').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, touch = (type, dy) => t.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] });
-      await touch('touchStart', 0); for (let i = 1; i <= 8; i++) { await touch('touchMove', -i * 5); await m.waitForTimeout(16); } await touch('touchEnd'); eq(await m.evaluate(() => scrollY), 0, 'trascinare una sfera non muove la pagina'); eq(await m.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'tirare giù non ricarica'); } eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
+    const at = () => m.evaluate(() => { const r = document.querySelector('#view .face').getBoundingClientRect(); return Math.round(r.x); }), still = await at(), chosen = () => m.locator('.lane[aria-pressed=true]').getAttribute('aria-label', { timeout: 500 }).catch(() => null);
+    await m.waitForTimeout(400); eq(await at(), still, 'ferma se non la tocchi');
+    const t = await m.context().newCDPSession(m), b = await m.locator('#view .coin').boundingBox(), touch = (type, dx) => t.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x + b.width / 2 + dx, y: b.y + 40 }] });
+    const swipe = async (d) => { await touch('touchStart', 0); for (let k = 1; k <= 8; k++) { await touch('touchMove', d * k / 8); await m.waitForTimeout(16); } const seen = await at(); await touch('touchEnd'); await m.waitForTimeout(1200); return seen; };
+    assert.ok(await swipe(-40) < still - 15, 'segue il dito'); eq(await chosen(), null, 'un tocco corto non cambia'); eq(await at(), still, 'torna al suo posto');
+    await swipe(-90); assert.match(await chosen(), /^Spesa, /); await swipe(90); eq(await chosen(), null); eq(await m.evaluate(() => scrollY), 0);
+    eq(await m.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'tirare giù non ricarica'); eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
   });
   await test('nota: si apre a tendina, si legge tutta e si modifica', async () => {
     const long = `Cena con tutti, ${'una nota lunga che nella lista non ci sta '.repeat(4)}fine nota`; await phone.add('12', 'Salute', { note: long }); await phone.tab('Movimenti');
@@ -162,7 +165,7 @@ try {
     const save = await phone.locator('#entry .actions').boundingBox(); assert.ok(save.y + save.height <= 480, 'Salva resta in vista'); await phone.shot('19-tastiera'); await phone.setViewportSize(PHONE); await phone.locator('#entry').getByRole('button', { name: 'Chiudi' }).click();
   });
   await test('andamento e storico', async () => {
-    await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio, finora'); assert.match(await phone.locator('.guess').innerText(), /^Di questo passo, a fine mese saranno [\d’]+ CHF$/); await phone.has('Spese giorno per giorno');
+    await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio'); assert.match(await phone.locator('.guess').innerText(), /^Di questo passo, a fine mese saranno [\d’]+ CHF$/); await phone.has('Spese giorno per giorno');
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); await day.focus(); await phone.keyboard.press('Home'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
     const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');

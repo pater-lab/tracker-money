@@ -112,7 +112,9 @@ function closeEntry() {
 
 const act = {
   go, syncButton, settingsButton, sync: () => send({ loud: true }),
-  select: (n) => { if (!linked()) return; ui.selected = ui.selected === n ? null : n; schedule(); },
+  select: (n) => { if (!linked()) return; ui.selected = ui.selected === n ? null : n; ui.swipe = 1; schedule(); },
+  // Sfogliare la moneta grande: il mese, poi una categoria alla volta.
+  swipe: (d) => { const list = [null, ...S.cats.map((c) => c.name)], i = list.indexOf(ui.selected); ui.selected = list[(i + d + list.length) % list.length]; ui.swipe = d > 0 ? 1 : 2; navigator.vibrate?.(8); schedule(); },
   showCategory: (n) => { ui.period = null; ui.filter = n; go('movimenti'); },
   showAll: () => { ui.period = null; ui.filter = null; go('movimenti'); },
   add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(true); },
@@ -223,7 +225,7 @@ function draw() {
 
   const active = document.activeElement, key = focusKey ?? active?.dataset?.key, typed = !focusKey && key ? active.value : null;
   $('view').className = `${linked() ? '' : 'welcome'}${changed || !drawn ? ' enter' : ''}`; drawn = true;
-  $('view').replaceChildren(...(linked() ? views[SCREENS[screen]](S, ui, act, categories) : views.welcome(ui, act)).filter(Boolean));
+  $('view').replaceChildren(...(linked() ? views[SCREENS[screen]](S, ui, act, categories) : views.welcome(ui, act)).filter(Boolean)); ui.swipe = 0;
   if (key) {
     const field = $('view').querySelector(`[data-key="${CSS.escape(key)}"]`);
     if (field) { field.focus(); if (typed !== null) field.value = typed; else field.select(); }

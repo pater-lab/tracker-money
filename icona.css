@@ -1,127 +1,129 @@
-/* Lo stile dell'icona: tinte piatte, un campo blu, dischi in fila separati da un anello dello stesso fondo. */
-:root { --bg: #071230; --panel: #1E63F0; --bar: #0F2050; --card: #0E1D48; --deep: #164FCB; --ink: #fff; --dim: #A3B4DA; --line: rgba(154,208,255,.14); --edge: rgba(154,208,255,.3);
-  --blue: #1E63F0; --fill: #1E63F0; --sky: #9AD0FF; --mid: #6FA0FF; --ice: #9AD0FF; --hot: #FF8272; --pick: #1E63F0; --navy: #071230; }
+/* Seconda prova nello stile dell'icona: fondo notte, una moneta gigante per il numero che conta, corsie per le categorie. */
+:root { --bg: #071230; --panel: #0D1B45; --bar: #12235A; --card: #0F1E4C; --deep: #1A2F6E; --ink: #fff; --dim: #A3B4DA; --line: rgba(154,208,255,.14); --edge: rgba(154,208,255,.3);
+  --blue: #1E63F0; --fill: #1E63F0; --sky: #9AD0FF; --mid: #4F86F7; --ice: #9AD0FF; --hot: #FF8272; --pick: #1E63F0; --navy: #071230; }
 body::before { display: none; }
 
-/* --- Struttura: campo blu sopra, foglio scuro sotto --- */
-#view { max-width: none; min-height: 100dvh; padding: 0; gap: 0; }
-.field { --dim: #E4EEFF; --line: rgba(255,255,255,.22); --edge: rgba(255,255,255,.4); --bar: var(--deep); background: var(--blue); padding: calc(12px + env(safe-area-inset-top, 0px)) var(--pad) 56px; }
-.sheet { position: relative; flex: 1; margin-top: -36px; padding: 28px var(--pad) calc(128px + var(--foot)); border-radius: 36px 36px 0 0; background: var(--bg); display: flex; flex-direction: column; gap: 20px; }
-.field > *, .sheet > * { max-width: 480px; margin-left: auto; margin-right: auto; width: 100%; }
-.field { display: flex; flex-direction: column; gap: 10px; }
+/* --- Struttura --- */
+#view { max-width: 480px; gap: 0; padding: calc(12px + env(safe-area-inset-top, 0px)) var(--pad) calc(128px + var(--foot)); }
+.field, .sheet { display: flex; flex-direction: column; }
+.sheet { gap: 24px; margin-top: 14px; }
 .field > header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
-.field .hero { margin-bottom: 0; }
-.field .run + .row { margin-top: 10px; }
-.field .guess { color: #fff; }
-.card { background: var(--card); border-radius: 28px; padding: 6px 18px; }
+.field > header.keep h1 { font-size: 17px; }
+#view .days { text-align: center; margin-top: 12px; } .guess { color: var(--sky); }
 .move, .daysum, .section a, .section .plain, .plan { border-top: 0; }
-.day { height: 38px; padding: 0 6px 10px; }
-.sheet > div > .card + .day { margin-top: 18px; }
-.badge { width: 38px; height: 38px; background: var(--c); color: var(--navy); box-shadow: none; }
-.badge .icon { stroke-width: 2; }
-.lead { font-weight: 600; font-size: 22px; } .lead .dim { font-weight: 400; }
-#view.enter > .field { animation: none; }
-.scroller { max-width: none !important; width: calc(100% + 2 * var(--pad)) !important; margin: 0 calc(-1 * var(--pad)) !important; }
-.due .move > button:first-child { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
-.due .card { padding: 6px 14px; } .due .move { gap: 10px; } .due .move small { font-size: 14px; }
-.due .move > button > span:not(:last-child) { flex: 1; min-width: 0; }
+.day { height: 34px; padding: 0 0 6px; } .sheet > div > .card + .day { margin-top: 18px; }
+.badge { width: 40px; height: 40px; background: var(--c); color: var(--navy); box-shadow: none; } .badge .icon { stroke-width: 2; }
+.badge.plain { background: var(--deep); color: #fff; }
+.lead { font-weight: 600; } .lead .dim { font-weight: 400; }
+
+/* --- La moneta gigante: --k dice quanto si allunga la scia --- */
+.coin { --d: min(72vw, 32dvh, 306px); --gap: calc(var(--d) * .035); --s: calc(var(--d) * (.055 + .085 * var(--k, .5))); position: relative; width: var(--d); height: var(--d); margin: 6px auto 0; left: var(--s); flex: none; touch-action: pan-y; transition: left .5s; }
+.coin > * { position: absolute; inset: 0; border-radius: 50%; }
+.coin > :nth-child(1) { background: var(--mid); transform: translateX(calc(-2 * var(--s) + var(--x2, 0px))); transition: transform .5s; }
+.coin > :nth-child(2) { background: var(--sky); transform: translateX(calc(-1 * var(--s) + var(--x1, 0px))); box-shadow: 0 0 0 var(--gap) var(--bg); transition: transform .5s; }
+.coin > .face { background: var(--face, #fff); color: var(--navy); transform: translateX(var(--x0, 0px)); box-shadow: 0 0 0 var(--gap) var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; }
+.coin:has(.foot) > * { transition: none; }
+.coin.over > .face { background: var(--hot); }
+.coin .big, .coin .line { --max: calc(var(--d) * .25); --room: calc(var(--d) * .86); font-size: min(var(--max), calc((var(--room) - 48px) / var(--w, 1))); line-height: 1.12; margin: 0; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; font-variant-numeric: proportional-nums; }
+.coin .unit { font-size: 18px; color: inherit; margin-left: 7px; }
+.foot { margin-top: 12px; height: 36px; line-height: 36px; padding: 0 15px; border-radius: 18px; background: rgba(7,18,48,.1); font-size: 15px; font-weight: 500; font-style: normal; position: relative; }
+button.foot { background: var(--navy); color: #fff; } button.foot::after { content: ''; position: absolute; inset: -5px 0; }
+.coin.art { --d: min(64vw, 260px); margin: 40px auto; } .coin.art .icon { width: 84px; height: 84px; stroke-width: 1.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .coin.from1 > *, .coin.from2 > * { animation: roll .42s cubic-bezier(.2, .9, .3, 1) backwards; }
+  .coin.from1 > * { --from: 26%; } .coin.from2 > * { --from: -26%; }
+  .coin > :nth-child(2) { animation-delay: .05s !important; } .coin > :nth-child(1) { animation-delay: .1s !important; }
+}
+@keyframes roll { from { translate: var(--from) 0; } }
+
+/* --- Le corsie --- */
+.lanes { display: flex; flex-direction: column; gap: 1px; }
+.lane { display: flex; align-items: center; gap: 8px; height: 44px; border-radius: 22px; transition: opacity .25s; }
+.lane b { flex: 0 0 78px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } .lane .cur { font-size: 12px; }
+.path { --h: 40px; --x: calc(var(--p, 0) * (100% - var(--h))); display: block; position: relative; flex: 1; min-width: 0; height: var(--h); border-radius: 99px; background: var(--card); overflow: hidden; }
+.path > i { position: absolute; left: 0; top: 0; height: var(--h); border-radius: 99px; }
+.path > .far2 { width: calc(var(--x) + .3 * var(--h)); background: var(--mid); } 
+.path > .far1 { width: var(--h); left: calc(var(--x) - .3 * var(--h)); background: var(--sky); box-shadow: 0 0 0 3px var(--card); }
+.path > .badge { width: var(--h); height: var(--h); left: var(--x); box-shadow: 0 0 0 3px var(--card); }
+.path .name { position: absolute; top: 0; line-height: var(--h); font-size: 15px; font-weight: 500; left: calc(var(--x) + var(--h) + 10px); right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane.far .name { left: 16px; right: auto; max-width: calc(var(--x) - .3 * var(--h) - 22px); }
+.lane.over b { color: var(--hot); } .path.over > .badge { background: var(--hot); }
+.lanes:has([aria-pressed=true]) .lane:not([aria-pressed=true]) { opacity: .38; }
+.lane[aria-pressed=true] .path { background: var(--deep); } .lane[aria-pressed=true] .path > * { --card: var(--deep); }
+
+/* --- Gruppi: le monete di un giorno stanno in un tubo --- */
+.card { position: relative; } .card::before { content: ''; position: absolute; left: -4px; top: 4px; bottom: 4px; width: 48px; border-radius: 24px; background: var(--deep); }
+.card > * { position: relative; }
+.card .move { min-height: 56px; gap: 16px; } .card .note { padding-left: 56px; }
+.plainlist.card::before, .total::before { display: none; }
+.plainlist.card { background: var(--card); border-radius: 28px; padding: 6px 18px; } .plainlist .note { padding-left: 0; }
+.due .move > button:first-child { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.due .move > button > span:not(:last-child) { flex: 1; min-width: 0; } .due .move { gap: 12px; }
+
+.due .chip { background: var(--blue); }
+.move > .stack { display: flex; flex: none !important; } .move > .stack .badge + .badge { margin-left: -14px; box-shadow: 0 0 0 3px var(--bg); } .card:has(.stack)::before { display: none; } .card:has(.stack) { background: var(--card); border-radius: 30px; padding: 2px 18px 2px 10px; }
 
 /* --- Pulsanti --- */
-.chip { box-shadow: none; background: var(--bar); }
-.chip .icon { color: inherit; }
+.chip { box-shadow: none; background: var(--bar); } .chip .icon { color: inherit; }
 .chip[aria-pressed=true] { background: #fff; color: var(--navy); box-shadow: none; }
-.sync { color: #fff; } .sync.warn { background: #fff; color: var(--navy); }
-.main { background: #fff; color: var(--navy); font-weight: 600; }
-.main:disabled { background: var(--deep); color: #BBD2FF; }
-.ghost { box-shadow: none; background: var(--deep); }
-.card .chip { background: var(--blue); }
+.chip .badge { width: 26px; height: 26px; margin-left: -4px; } .chip .badge .icon { width: 16px; height: 16px; }
+.sync { color: var(--sky); } .sync.warn { background: var(--hot); color: var(--navy); }
+.main { background: var(--blue); font-weight: 600; } .main:disabled { background: var(--card); }
+.ghost { box-shadow: none; background: var(--bar); }
+/* Filtri: solo monete, con il nome sotto */
+.scroller { gap: 6px; padding-top: 14px; }
+.scroller .chip { flex-direction: column; justify-content: flex-start; gap: 7px; height: auto; min-width: 66px; padding: 4px 2px; background: none; font-size: 13px; line-height: 16px; color: var(--dim); }
+.scroller .badge { width: 50px; height: 50px; margin: 0; } .scroller .badge .icon { width: 23px; height: 23px; }
+.scroller .chip[aria-pressed=true] { background: none; color: #fff; } .scroller [aria-pressed=true] .badge { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #fff; }
+.field > header.keep + .big { line-height: 76px; }
 
-/* --- Dischi delle categorie --- */
-.orbs { height: clamp(260px, 43dvh, 400px); max-width: none; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)); }
-.orb { background: var(--deep); box-shadow: none; color: #fff; } .orb .icon { color: inherit; stroke-width: 1.9; }
-.orb.top1 { background: #fff; color: var(--navy); } .orb.top2 { background: var(--sky); color: var(--navy); } .orb.top3 { background: var(--mid); color: var(--navy); }
-.orb.empty { opacity: 1; color: var(--sky); }
-.orbs .orb { z-index: 1; } .orbs .orb.lead { z-index: 2; background: #fff; color: var(--navy); box-shadow: 0 0 0 6px var(--blue); }
-.ghost.g0, .ghost.g1 { position: absolute; left: 0; top: 0; height: auto; padding: 0; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 6px var(--blue); pointer-events: none; z-index: 0; }
-.ghost.g1 { background: var(--mid); box-shadow: none; }
-.orb[data-ring]::after { inset: -6px; background: conic-gradient(#fff var(--p), rgba(7,18,48,.28) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
-.orb[data-over]::after { background: var(--hot); }
-.orb.lead::after { display: none; }
-
-/* --- Le monete come barra --- */
-.run { --s: 32px; --track: var(--deep); display: block; position: relative; height: var(--s); border-radius: 99px; background: var(--track); margin-top: 6px; }
-.run i { position: absolute; top: 0; left: 0; height: 100%; width: var(--s); border-radius: 99px; transition: left .6s, width .6s; }
-.run i:nth-child(1) { width: max(0px, calc(var(--p) * (100% - var(--s)) + .2 * var(--s))); background: var(--mid); }
-.run i:nth-child(2) { left: max(0px, calc(var(--p) * (100% - var(--s)) - .4 * var(--s))); background: var(--sky); box-shadow: 0 0 0 calc(.09 * var(--s)) var(--track); }
-.run i:nth-child(3) { left: calc(var(--p) * (100% - var(--s))); background: #fff; box-shadow: 0 0 0 calc(.09 * var(--s)) var(--track); }
-.run { overflow: hidden; }
-.run.over i:nth-child(3) { background: var(--hot); }
-.bud .run { --s: 16px; --track: #1A2F69; margin: 0; }
-.used { cursor: pointer; padding-bottom: 14px; display: flex; flex-direction: column; gap: 6px; } .bud:has(.used) .move { min-height: 56px; }
-
-/* --- Tre quantità in fila, una sopra l'altra come le monete --- */
-.parts { height: 44px; border-radius: 22px; gap: 0; overflow: hidden; }
-.parts i { box-sizing: content-box; flex: 1 1 0; min-width: 22px; border-radius: 22px; position: relative; margin-right: -30px; padding-right: 30px; }
-.parts i + i { box-shadow: 0 0 0 5px var(--under, var(--card)); } .parts i:last-child { margin-right: 0; padding-right: 0; min-width: 44px; }
-.field .parts { --under: var(--blue); }
-.fisse { --c: #6FA0FF; } .spese { --c: #9AD0FF; } .restano { --c: #fff; }
-.field .hero .split { margin-top: 18px; }
-.sheet > section.split, .sheet > section:has(> .chart) { background: var(--card); border-radius: 28px; padding: 18px; margin-top: 0; margin-bottom: 0; }
-.stack { display: flex; flex: none !important; } .move > .stack .badge + .badge { margin-left: -14px; box-shadow: 0 0 0 3px var(--card); }
-.total { border: 0; margin: 0 auto; padding: 12px 18px; }
+/* --- Tre dischi con area in proporzione --- */
+.trio { --u: min(108vw, 470px); display: flex; align-items: center; justify-content: center; height: auto; padding: 4px 0; }
+.trio i { flex: none; width: calc(var(--s) * var(--u)); aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 7px var(--bg); position: relative; } .trio i + i { margin-left: calc(var(--u) * -.09); }
+.fisse { --c: #4F86F7; } .spese { --c: #9AD0FF; } .restano { --c: #fff; }
+.split { margin: 0; gap: 16px; } .hero { margin: 0; } .hero .big { line-height: 80px; } .hero .split { margin-top: 18px; }
+.total { border: 0; margin: 0; padding: 0 20px; min-height: 68px; border-radius: 34px; background: var(--card); }
 
 /* --- Grafici --- */
-.plot { border-bottom: 0; }
-.plot .area { fill: #17377F; fill-opacity: 1; } .plot .line { stroke: var(--sky); stroke-width: 3.5; } .plot .grid { stroke: rgba(154,208,255,.1); }
-.plot .dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 4px var(--card); }
-.plot .tick { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); }
-.field .chart { margin-top: 6px; } .field .year .stack { border-bottom: 0; display: block; } .field .year { gap: 5px; }
-.year i { left: 6%; right: 6%; background: var(--deep); border-radius: 8px; } .year .more { background: var(--sky); border-radius: 8px; } .year .now { background: #fff; border-radius: 8px; } .year .less { opacity: 1; border-radius: 8px; }
-.year .zero { background: rgba(255,255,255,.3); border-radius: 0; }
+.plot { border-bottom: 0; } .plot .area { fill: #14296A; fill-opacity: 1; } .plot .line { stroke: var(--sky); stroke-width: 4; } .plot .grid { stroke: rgba(154,208,255,.1); }
+.plot .dot { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background: #fff; box-shadow: 0 0 0 4px var(--bg); }
+.year .stack { border: 0; background: var(--card); border-radius: 99px; overflow: hidden; display: block; } .year .col { font-size: 12px; }
+.year i { left: 0; right: 0; min-height: 0; background: var(--mid); border-radius: 99px; } .year .more { background: var(--sky); border-radius: 99px; } .year .now { background: #fff; border-radius: 99px; } .year .less { opacity: 1; border-radius: 99px; } .year .zero { height: 1px; border-radius: 0; }
+.months .move { min-height: 60px; }
 
 /* --- Budget --- */
-.section .bud, .section .addit, .months > div { background: var(--card); border-radius: 28px; padding: 4px 18px; margin-top: 8px; }
-.section .addit { background: none; box-shadow: inset 0 0 0 2px var(--card); }
-.addit .badge { --c: var(--sky); }
-.editor { background: none; box-shadow: none; padding: 0 0 14px; margin: 0; }
-.step { box-shadow: none; background: var(--blue); color: #fff; } .step:active { background: var(--deep); }
-.editor .chip { background: #fff; color: var(--navy); font-weight: 500; }
-
-/* --- Icone: disco del colore della categoria, dentro bottoni e dischi --- */
-.chip .badge { width: 28px; height: 28px; margin-left: -6px; } .chip .badge .icon { width: 16px; height: 16px; }
-#entry .chips { gap: 6px; } #entry .chips .chip { padding: 0 11px; gap: 6px; } #entry .chips .badge { width: 26px; height: 26px; margin-left: -4px; }
-.orb .badge { width: 30px; height: 30px; color: var(--navy); } .orb .badge .icon { width: 18px; height: 18px; }
-.orb.small .badge { width: 22px; height: 22px; } .orb.small .badge .icon { width: 14px; height: 14px; }
-.orb.large .badge { width: 40px; height: 40px; } .orb.large .badge .icon { width: 23px; height: 23px; }
-.orbs.picking .orb[aria-pressed=true] { background: #fff; color: var(--navy); }
+.lined { padding-bottom: 14px; } .lined .move > .badge { display: none; } .lined .move { min-height: 40px; font-weight: 500; } .lined .path { --h: 36px; }
+.used .path { flex: none; } .used { cursor: pointer; display: flex; flex-direction: column; gap: 6px; } .path .badge .icon { width: 19px; height: 19px; }
+.section > .row { margin-bottom: 4px; }
+.editor { background: var(--card); box-shadow: none; border-radius: 28px; margin: 12px 0 8px; }
+.step { box-shadow: none; background: var(--blue); color: #fff; } .editor .chip { background: #fff; color: var(--navy); font-weight: 500; }
 
 /* --- Menu --- */
-#nav { background: linear-gradient(rgba(7,18,48,0), var(--bg) 50%); }
-#nav .tabs { background: var(--bar); box-shadow: none; } #nav .tabs [aria-current=page] { background: var(--blue); }
-.add { background: #fff; margin-left: 16px; box-shadow: 0 0 0 4px var(--bg), -9px 0 0 0 var(--sky), -9px 0 0 4px var(--bg), -18px 0 0 0 var(--mid); }
-.add::before, .add::after { background: var(--navy); height: 3px; border-radius: 2px; }
+#nav { background: linear-gradient(rgba(7,18,48,0), var(--bg) 46%); }
+#nav .tabs { background: var(--bar); box-shadow: none; } #nav .tabs [aria-current=page] { background: #fff; color: var(--navy); }
+.add { background: var(--blue); } .add::before, .add::after { height: 3px; border-radius: 2px; }
 
-/* --- Inserimento: tutto blu, con le monete che crescono --- */
-#entry { --dim: #E4EEFF; --line: rgba(255,255,255,.22); --bar: var(--deep); background: var(--blue); }
-#entry [type=date], #entry textarea { box-shadow: none; background: var(--deep); }
-#entry .preview { box-shadow: none; }
-#entry .preview i { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: var(--navy); }
-#entry .preview i:nth-child(1) { transform: translateX(-40%); background: var(--mid); }
-#entry .preview i:nth-child(2) { background: var(--sky); box-shadow: 0 0 0 13px var(--blue); }
-#entry .preview i:nth-child(3) { transform: translateX(40%); background: var(--c); box-shadow: 0 0 0 13px var(--blue); }
+/* --- Inserimento: l'importo dentro la moneta --- */
+#entry { --bar: #12235A; }
+#entry .coin { --d: clamp(132px, 100dvh - 480px, min(62vw, 260px)); max-width: none; margin: 4px auto; width: var(--d); flex: none; }
+#entry .face { align-items: center; cursor: text; margin: 0; letter-spacing: 0; line-height: 1.35; font-size: 17px; font-weight: 400; white-space: normal; }
+#entry .line { display: flex; align-items: baseline; justify-content: center; } #entry .sum { height: 1.15em; text-align: right; caret-color: var(--navy); } #entry .sum::placeholder { color: rgba(7,18,48,.45); }
+#entry .sign { display: block; line-height: 0; } #entry .sign .icon { width: 30px; height: 30px; stroke-width: 1.9; }
+#entry .chips { gap: 6px; flex: none; min-height: 0; } #entry .chips .chip { padding: 0 11px; gap: 6px; }
+#entry [type=date], #entry textarea { box-shadow: none; background: var(--bar); }
+#entry .actions { margin-top: auto; }
 #toast { background: #fff; color: var(--navy); box-shadow: none; font-weight: 500; } #toast button { color: var(--blue); }
-
-.welcome .field { flex: 1; justify-content: end; padding-bottom: 40px; }
+@media (max-height: 600px) and (max-width: 959px) { #entry .coin { --d: 118px; margin: -34px auto 0; } #entry .when { margin-top: 0; } }
+@media (max-height: 680px) { #entry .sign { display: none; } #entry .coin .line { --max: 30px; --room: 118px; font-size: min(var(--max), calc((var(--room) - 32px) / var(--w, 1))); } #entry .coin .unit { font-size: 13px; margin-left: 4px; } #entry .face .small { font-size: 13px; } }
 
 @media (min-width: 960px) {
-  #view { margin: 0 var(--side) 0 0; padding: 108px 24px 24px 24px; gap: 0; }
-  .field { border-radius: 40px; padding: 28px var(--pad) 32px; } .field > *, .sheet > * { max-width: none; }
+  #view { max-width: none; margin: 0 var(--side) 0 0; padding: 108px 40px 40px; }
   .field > header:not(.keep) { display: none; }
-  .sheet { margin: 0; padding: 28px 0; }
-  .orbs { margin-top: 0; }
-  #nav { background: var(--bg); }
-  #nav .sync { background: var(--bar); }
-  #entry { margin: 16px 16px 16px 0; border: 0; border-radius: 40px; width: calc(var(--side) - 16px); }
-  #entry .figure { border-bottom: 0; }
+  .coin { --d: 330px; }
+  #view:has(.lanes) { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 48px; align-items: start; } #view:has(.lanes) .sheet { margin-top: 0; }
+  .trio { --u: 480px; }
+  #nav { background: var(--bg); } #nav .tabs { background: none; } #nav .sync { background: var(--bar); }
+  #entry { border: 0; } #entry .coin { --bg: var(--panel); } #entry .coin { --d: clamp(132px, 100dvh - 520px, 230px); } #entry .actions { margin-top: 0; }
   .move:hover { background: none; }
 }
+@media (min-width: 960px) and (max-width: 1399px) { #view:has(.lanes) { grid-template-columns: 330px minmax(0, 1fr); gap: 32px; } .coin { --d: 270px; } }

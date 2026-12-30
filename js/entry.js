@@ -19,10 +19,9 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   const amount = h('input', { class: 'sum', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Importo in CHF',
     enterkeyhint: 'done', oninput: () => { type(amount.value); },
     onkeydown: (ev) => { if (ev.key === 'Enter' && phone.matches) { ev.preventDefault(); amount.blur(); } } }); // su telefono il tasto Fine chiude solo la tastiera
-  const figure = h('label', { class: 'figure' }, amount, h('i', { class: 'unit' }, 'CHF'));
-  const under = h('p', { class: 'small dim' });
-  // Le tre monete dell'icona: crescono mentre scrivi l'importo, davanti c'è la categoria.
-  const ball = h('div', { class: 'preview' }), slot = h('div', { class: 'slot phone', 'aria-hidden': 'true' }, ball);
+  const under = h('p', { class: 'small' }), sign = h('span', { class: 'sign' });
+  // L'importo si scrive dentro la moneta, che prende il colore della categoria.
+  const figure = h('label', { class: 'face figure' }, sign, h('span', { class: 'line' }, amount, h('i', { class: 'unit' }, 'CHF')), under), money = h('div', { class: 'coin' }, h('i'), h('i'), figure);
   const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
   // La nota cresce con il testo, così si legge sempre tutta. Su PC Invio salva, Maiusc+Invio va a capo.
   const note = h('textarea', { 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '500', rows: '1', autocomplete: 'off', oninput: () => { e.commento = note.value; grow(); },
@@ -44,7 +43,7 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
 
   form.append(
     h('div', { class: 'row' }, h('div', { class: 'kind', role: 'group', 'aria-label': 'Tipo' }, kinds.map((k) => k.b), fixed), close),
-    figure, h('div', { class: 'row' }, under, date), slot, chips, note,
+    money, h('div', { class: 'row when' }, h('span', { class: 'small dim' }, 'Data'), date), chips, note,
     h('div', { class: 'actions' }, remove, save));
 
   const value = () => parseAmount(e.importo.replace(/\.$/, ''));
@@ -66,10 +65,9 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     grow();
     const names = e.tipo === 'entrata' ? INCOME : categories();
     chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === e.categoria), style: { '--c': look(n).color }, onclick: () => set({ categoria: n }) }, badge(n), n)));
-    if (ball.dataset.name !== e.categoria) { ball.dataset.name = e.categoria; ball.replaceChildren(h('i'), h('i'), h('i', {}, icon(e.categoria))); }
-    ball.style.setProperty('--c', look(e.categoria).color);
-    const room = Math.min(slot.clientHeight - 12, 200, slot.clientWidth / 2), n = value() || 0;
-    ball.style.transform = `translate(-50%, -50%) scale(${(Math.max(40, Math.min(room, 76 + Math.sqrt(n) * 9)) / 200).toFixed(3)})`;
+    if (sign.dataset.name !== e.categoria) { sign.dataset.name = e.categoria; sign.replaceChildren(icon(e.categoria)); }
+    money.style.setProperty('--face', look(e.categoria).color);
+    money.style.setProperty('--k', String(Math.min(1, Math.sqrt(value() || 0) / 20)));
     remove.hidden = !e.id;
     remove.textContent = e.fresh ? 'Salta' : 'Elimina';
     close.classList.toggle('phone', !e.id);
