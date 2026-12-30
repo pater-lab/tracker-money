@@ -8,6 +8,9 @@ function ticks(top) {
   return [1, 2, 3, 4].map((n) => n * step).filter((v) => v <= top);
 }
 
+// Sopra ogni grafico, due importi con sotto la loro spiegazione: due righe fisse, che non si spostano con cifre più lunghe.
+export const reading = (...pairs) => pairs.map(([value, text]) => h('span', {}, h('b', {}, value), text));
+
 // days: [{ date, spent, total }] fino a oggi; length: giorni di tutto il mese; end: ultimo giorno del mese.
 export function spendChart({ days, length, end, budget }) {
   const last = days.length - 1, span = Math.max(1, length - 1), top = Math.max(1, days[last].total, budget) * 1.08;
@@ -31,7 +34,7 @@ export function spendChart({ days, length, end, budget }) {
     dot.style.left = rule.style.left = x; dot.style.top = rule.style.top = `${Y(d.total)}%`; // la linea scende dal punto, senza coprire le etichette
     rule.hidden = i === last;
     pick.setAttribute('aria-valuetext', `${longDate(d.date)}: ${money(d.total)} franchi in tutto, ${money(d.spent)} quel giorno`);
-    read.replaceChildren(h('b', {}, `${money(d.total)} CHF`), ` al ${longDate(d.date)}`, h('span', {}, d.spent ? `+${money(d.spent)} quel giorno` : 'niente quel giorno'));
+    read.replaceChildren(...reading([`${money(d.total)} CHF`, `al ${longDate(d.date)}`], [d.spent ? `+${money(d.spent)} CHF` : 'niente', 'quel giorno']));
   }
   show(last);
   return h('div', { class: 'chart' }, read, plot, h('div', { class: 'row small dim' }, h('span', {}, shortDate(days[0].date)), h('span', {}, shortDate(end))));

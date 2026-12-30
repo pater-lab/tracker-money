@@ -1,7 +1,7 @@
 // Le schermate. Ognuna riceve i dati già calcolati e restituisce elementi; nessuna modifica i dati da sola.
 import { h, button, wide } from './dom.js';
 import { icon, look, glyph } from './icons.js';
-import { spendChart, yearChart } from './chart.js';
+import { spendChart, yearChart, reading } from './chart.js';
 import { money, sum, dayLabel, longDate, periodName, periodYear, savings, spentBy, today, totals } from './calc.js';
 
 const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
@@ -117,7 +117,7 @@ export function storico(S, ui, act) {
     years.length > 1 ? h('div', { class: 'row', style: { justifyContent: 'start', gap: '24px' } }, years.map((y) => button(String(y), () => act.year(y), { class: 'text', 'aria-pressed': String(y === year) }))) : null,
     h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), big(total),
       h('p', { class: 'small dim' }, months.length ? `Entrate ${money(sum(months.map((p) => p.income)))}, uscite ${money(sum(months.map((p) => sum([p.spent, p.fixed]))))}` : 'Si parte dal prossimo stipendio che registri')),
-    months.length ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, h('b', {}, `${signed(chosen.saved)} CHF`), ` in ${periodName(chosen.key).toLowerCase()}${chosen.now ? ', finora' : ''}`, h('span', {}, `totale ${money(chosen.total)}`)), yearChart(months, chosen, act.month)) : null),
+    months.length ? h('section', { class: 'chart' }, h('p', { class: 'small dim read' }, reading([`${signed(chosen.saved)} CHF`, `in ${periodName(chosen.key).toLowerCase()}${chosen.now ? ', finora' : ''}`], [`${money(chosen.total)} CHF`, 'totale'])), yearChart(months, chosen, act.month)) : null),
     sheet(months.length ? h('section', { class: 'section' }, h('h2', {}, 'Mese per mese'),
       h('div', { class: 'months' }, [...months].reverse().map((p) => h('div', {}, h('button', { type: 'button', class: 'move', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
         h('span', {}, periodName(p.key), h('small', {}, p.now ? 'In corso' : `Totale ${money(p.total)}`)), h('span', { class: p.saved < 0 ? 'minus' : 'in' }, signed(p.saved), h('i', { class: 'cur' }, 'CHF'))),

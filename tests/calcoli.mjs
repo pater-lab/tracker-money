@@ -1,6 +1,7 @@
 // Uso: node tests/calcoli.mjs
 import assert from 'node:assert/strict';
 import * as c from '../js/calc.js';
+import { radii, spiral } from '../js/orbs.js';
 
 const eq = assert.deepEqual, K = (y, m) => y * 12 + m - 1;
 const out = (data, importo, categoria = 'Spesa') => ({ data, importo, categoria, tipo: 'uscita' });
@@ -90,4 +91,9 @@ eq([12, '12,50', '1’200.5', "1'000"].map(c.parseAmount), [12, 12.5, 1200.5, 10
 assert.ok(['', 'abc', null, NaN, '1.2.3'].every((x) => Number.isNaN(c.parseAmount(x))));
 eq(['2026-02-28', '2026-02-30', '30/12/2026', ''].map(c.isDate), [true, false, false, false]);
 eq([c.dayLabel('2026-12-30', '2026-12-30'), c.dayLabel('2026-12-29', '2026-12-30'), c.dayLabel('2026-12-24', '2026-12-30')], ['Oggi', 'Ieri', 'gio 24 dic']);
+// Sfere: in ordine attorno alla prima, senza toccarsi né uscire, su ogni schermo
+for (const [w, h] of [[320, 370], [393, 451], [820, 504]]) for (const v of [[917, 272, 166, 125, 78, 49, 45, 30, 28], [0, 1571, 166, 125, 78, 0, 0, 0, 0], [1710, 0, 0, 0, 0, 0, 0, 0, 0]]) {
+  let r, s; for (let fill = 1.3; fill > 0.2 && s?.over !== 0; fill -= 0.05) { r = radii(v, w, h, true, fill); s = spiral(r, w, h); }
+  assert.equal(s.over, 0); s.spots.forEach((a, i) => s.spots.slice(0, i).forEach((b, j) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > r[i] + r[j] + 12)));
+}
 console.log('ok  calcoli');
