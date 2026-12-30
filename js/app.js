@@ -191,7 +191,7 @@ function renew() {
 
 // --- Disegno. Più richieste ravvicinate diventano un disegno solo; chi sta scrivendo non perde il cursore.
 const SAMPLE = [['Spesa', 6], ['Macchina', 4], ['Cibo fuori', 9], ['Attività', 3], ['Viaggi', 7], ['Regali', 2], ['Salute', 2]].map(([name, value]) => ({ name, value, text: '' })); // schermata di benvenuto
-let drawn = false, shown = 0, counting = 0;
+let drawn = false, shown = 0, counting = 0, reveal = false;
 // Il numero grande scorre verso il nuovo valore.
 function countUp() {
   const big = $('view').querySelector('[data-value]');
@@ -245,6 +245,7 @@ function draw() {
   const row = $('view').querySelector('.scroller'), chosen = row?.querySelector('[aria-pressed=true]');
   if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
   if (orbs.el.isConnected && !entering) orbs.update(linked() ? [views.mainOrb(S, S.cats.find((c) => c.name === ui.selected)), ...S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null }))] : SAMPLE, ui.selected);
+  if (reveal) { reveal = false; document.activeElement.scrollIntoView({ block: 'center' }); }
   countUp();
   renew();
 }
@@ -253,7 +254,15 @@ addEventListener('hashchange', () => {
   if (route() !== 'nuova') { if (openedHere) { openedHere = false; entry.reset(); } }
   draw();
 });
-addEventListener('resize', () => schedule());
+// Tastiera del telefono aperta su un campo della pagina: il menu si toglie e il campo torna al centro dello spazio rimasto.
+let tallest = innerHeight, across = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth !== across) { across = innerWidth; tallest = 0; }
+  tallest = Math.max(tallest, innerHeight);
+  const typing = !wide.matches && innerHeight < tallest * 0.78 && Boolean(document.activeElement?.matches('#view input, #view textarea'));
+  document.body.classList.toggle('typing', typing); reveal = typing;
+  schedule();
+});
 addEventListener('online', () => { loadGoogle().catch(() => {}); send({ tap: false }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); schedule(); send({ tap: false }); } });
 store.onChange(() => schedule());

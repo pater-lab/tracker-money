@@ -34,7 +34,7 @@ export function spendChart({ days, length, end, budget }) {
     dot.style.left = rule.style.left = x; dot.style.top = rule.style.top = `${Y(d.total)}%`; // la linea scende dal punto, senza coprire le etichette
     rule.hidden = i === last;
     pick.setAttribute('aria-valuetext', `${longDate(d.date)}: ${money(d.total)} franchi in tutto, ${money(d.spent)} quel giorno`);
-    read.replaceChildren(...reading([`${money(d.total)} CHF`, `al ${longDate(d.date)}`], [d.spent ? `+${money(d.spent)} CHF` : 'niente', 'quel giorno']));
+    read.replaceChildren(...reading([`${money(d.total)} CHF`, `al ${longDate(d.date)}`], [d.spent ? `${money(d.spent)} CHF` : 'niente', 'quel giorno']));
   }
   show(last);
   return h('div', { class: 'chart' }, read, plot, h('div', { class: 'row small dim' }, h('span', {}, shortDate(days[0].date)), h('span', {}, shortDate(end))));

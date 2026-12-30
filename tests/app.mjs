@@ -75,6 +75,11 @@ try {
     await open('Cibo fuori'); await amount('Cibo fuori').fill('200,50'); await amount('Cibo fuori').press('Enter'); await phone.waitForTimeout(100);
     const name = phone.locator('.editor .name'); await name.fill('Ristoranti'); await name.press('Enter'); await phone.waitForTimeout(100);
     await phone.getByRole('button', { name: 'Aggiungi spesa fissa' }).click(); await phone.waitForTimeout(100);
+    { // con la tastiera aperta il campo resta in vista e il menu non lo copre; chiusa la tastiera, il menu torna
+      const covered = () => phone.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${document.activeElement.className} ${top === document.activeElement && r.bottom <= innerHeight && r.top >= 0}`; });
+      await phone.setViewportSize({ width: PHONE.width, height: 440 }); await phone.waitForTimeout(150); eq(await covered(), 'name true'); eq(await phone.locator('#nav').isVisible(), false); await phone.keyboard.type('Pal'); await phone.shot('20-nuova-fissa');
+      await phone.setViewportSize(PHONE); await phone.waitForTimeout(150); eq(await phone.locator('#nav').isVisible(), true); eq(await phone.evaluate(() => document.activeElement.value), 'Pal'); await phone.keyboard.press('ControlOrMeta+a');
+    }
     eq(await phone.evaluate(() => document.activeElement.placeholder), 'Nome', 'il cursore è pronto sul nome'); assert.ok(!g.tab(102).some((r) => r[0] === '' || r[0] === 'Nuova'), 'senza nome non si salva');
     await phone.keyboard.type('Affitto'); await phone.keyboard.press('Tab'); await phone.waitForTimeout(100);
     eq(await phone.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Importo di Affitto', 'il cursore passa al campo dopo');
@@ -165,7 +170,7 @@ try {
     await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio, finora'); assert.match(await phone.locator('.guess').innerText(), /^Di questo passo, a fine mese saranno [\d’]+ CHF$/); await phone.has('Spese giorno per giorno');
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); const place = () => phone.locator('.chart .read').first().evaluate((e) => [...e.children].map((x) => [x.offsetTop, x.offsetHeight]).join()), long = await place(); await day.focus(); await phone.keyboard.press('Home'); eq(await place(), long, 'righe ferme con ogni cifra'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
-    const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');
+    const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre \d[^+]*CHF quel giorno/s); await phone.shot('8-andamento');
     // Le etichette del grafico non toccano mai la riga sopra, né tra loro, con qualsiasi cifra e budget.
     eq(await phone.evaluate(async () => {
       const { spendChart } = await import(new URL('js/chart.js', document.baseURI)), box = document.querySelector('.chart').parentElement, bad = [];
