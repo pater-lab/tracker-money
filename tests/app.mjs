@@ -17,7 +17,7 @@ async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 
   await p.clock.setFixedTime(new Date(time));
   await p.goto(url);
   p.has = (t) => p.getByText(t, { exact: false }).first().waitFor({ timeout: 5000 });
-  p.login = async () => { await p.getByRole('button', { name: 'Accedi con Google' }).click(); await p.locator('#view .big').waitFor(); await p.idle(); };
+  p.login = async () => { await p.getByRole('button', { name: 'Accedi con Google' }).click(); await p.locator('#view .big, .orb.rest').first().waitFor(); await p.idle(); };
   p.idle = async () => { await p.waitForTimeout(60); await p.waitForFunction(() => !/Aggiorno|Collegamento/.test(document.body.innerText)); };
   p.add = async (amount, cat, { kind, note, date } = {}) => {
     const phone = viewport !== WIDE, f = p.locator('#entry');
@@ -33,7 +33,7 @@ async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 
     await p.idle();
   };
   p.tab = async (n) => { await p.locator('#nav').getByRole('button', { name: n, exact: true }).click(); await p.waitForTimeout(50); };
-  p.big = () => p.locator('#view .big > span').innerText();
+  p.big = () => p.locator('#view .big > span, .orb.rest b > span').innerText();
   p.shot = (n) => shots && p.waitForTimeout(900).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
   return p;
 }
@@ -147,8 +147,8 @@ try {
     const total = rows(g).filter((r) => r[2] === 'Salute').reduce((t, r) => t + r[3], 0); if (n > 1) assert.match((await phone.locator('.daysum').first().innerText()).replace(/\s+/g, ' '), new RegExp(`^Oggi ?${total.toFixed(2).replace(/\.00$/, '')} ?CHF$`), 'totale del giorno'); await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
     const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(600);
     const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme'); await m.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { gamma: 30, beta: 80 }))); await m.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await m.waitForTimeout(300); eq(await at(), still, 'ferme anche quando inclini o tocchi'); await m.locator('.orb[aria-pressed=true]').click(); await m.waitForTimeout(100);
-    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 400, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); { const now = await m.locator('.orbs .orb').first().boundingBox(); assert.ok(Math.hypot(now.x + now.width / 2 - 200, now.y + now.height / 2 - 400) < 3, 'segue il dito'); } await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
-    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); { const t = await m.context().newCDPSession(m), b = await m.locator('.orbs .orb').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, touch = (type, dy) => t.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] });
+    const box = await m.locator('.orbs .orb:not(.rest)').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 400, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); { const now = await m.locator('.orbs .orb:not(.rest)').first().boundingBox(); assert.ok(Math.hypot(now.x + now.width / 2 - 200, now.y + now.height / 2 - 400) < 3, 'segue il dito'); } await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
+    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); { const t = await m.context().newCDPSession(m), b = await m.locator('.orbs .orb:not(.rest)').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, touch = (type, dy) => t.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] });
       await touch('touchStart', 0); for (let i = 1; i <= 8; i++) { await touch('touchMove', -i * 5); await m.waitForTimeout(16); } await touch('touchEnd'); eq(await m.evaluate(() => scrollY), 0, 'trascinare una sfera non muove la pagina'); eq(await m.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'tirare giù non ricarica'); } eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
   });
   await test('nota: si apre a tendina, si legge tutta e si modifica', async () => {
@@ -232,7 +232,7 @@ try {
     g.hook = (m, u) => (once && /batchGet/.test(u.pathname) ? (once = false, [{ error: {} }, 401]) : null);
     await phone.add('1', 'Spesa'); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle(); g.hook = null;
     eq(g.logins - before, 1); eq(g.hints.at(-1), 'prova@example.com');
-    const n = rows(g).length; g.files[0].trashed = true; await phone.reload(); await phone.locator('.big').waitFor();
+    const n = rows(g).length; g.files[0].trashed = true; await phone.reload(); await phone.locator('#view .big, .orb.rest').first().waitFor();
     await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.waitForTimeout(100); await phone.idle();
     eq([g.files.length, rows(g).length], [2, n - 1], 'nuovo foglio con tutto (tranne la riga illeggibile)');
     const stored = await phone.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie])); assert.ok(!/access_token|"t"/.test(stored));
@@ -247,7 +247,7 @@ try {
   await test('installata: si apre e salva senza rete', async () => {
     const g3 = fakeGoogle(), p = await device(g3, { sw: 'allow' }); all.push(p); await p.login();
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(300);
-    await p.context().setOffline(true); await p.reload(); await p.locator('.big').waitFor();
+    await p.context().setOffline(true); await p.reload(); await p.locator('#view .big, .orb.rest').first().waitFor();
     eq(await p.evaluate(() => document.fonts.check('17px "Gabarito"')), true);
     await p.add('9', 'Spesa'); await p.has('Invia 1');
   });
@@ -271,12 +271,12 @@ try {
   });
   await test('versione nuova: arriva da sola, mai mentre si scrive', async () => {
     const p = await device(fakeGoogle(), { sw: 'allow' }); all.push(p); await p.login(); await p.waitForFunction(() => navigator.serviceWorker.controller);
-    await p.reload(); await p.locator('.big').waitFor(); await p.evaluate(() => { window.vecchia = true; });
+    await p.reload(); await p.locator('#view .big, .orb.rest').first().waitFor(); await p.evaluate(() => { window.vecchia = true; });
     await p.getByRole('button', { name: 'Aggiungi movimento' }).click(); await p.keyboard.type('7');
     site.change['sw.js'] = (await readFile(new URL('../sw.js', import.meta.url), 'utf8')).replace("VERSION = 'spese-", "VERSION = 'spese-nuova-");
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(async () => (await caches.keys()).join().includes('nuova') && !(await navigator.serviceWorker.getRegistration()).installing); await p.waitForTimeout(500);
     eq(await p.evaluate(() => [window.vecchia, document.querySelector('.sum').value]), [true, '7']);
-    await p.locator('#entry').getByRole('button', { name: 'Chiudi' }).click(); await p.waitForFunction(() => !window.vecchia); await p.locator('.big').waitFor(); delete site.change['sw.js'];
+    await p.locator('#entry').getByRole('button', { name: 'Chiudi' }).click(); await p.waitForFunction(() => !window.vecchia); await p.locator('#view .big, .orb.rest').first().waitFor(); delete site.change['sw.js'];
   });
   await test('schermi piccoli: niente fuori dal bordo, Salva sempre visibile', async () => {
     for (const viewport of [{ width: 360, height: 616 }, { width: 393, height: 780 }, { width: 960, height: 640 }]) {

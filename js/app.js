@@ -9,12 +9,11 @@ import { glyph } from './icons.js';
 import { createEntry } from './entry.js';
 import { readFile, planImport } from './import.js';
 import { h, button } from './dom.js';
-import { mainOrb } from './summary.js';
 
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia('(min-width: 960px)');
 const orbs = createOrbs({ onTap: (name) => act.select(name) }), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { look: null, day: null, orbs: orbs.el, busy: false, selected: null, filter: null, period: null, year: null, open: null, editing: null, leaving: false, draft: null, note: null };
+const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, year: null, open: null, editing: null, leaving: false, draft: null, note: null };
 const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget', impostazioni: 'impostazioni' };
 const TABS = [['', 'Mese', 'month'], ['movimenti', 'Movimenti', 'list'], ['andamento', 'Andamento', 'trend'], ['storico', 'Storico', 'trend', 'wide'], ['budget', 'Budget', 'goal']];
 
@@ -114,8 +113,6 @@ function closeEntry() {
 const act = {
   go, syncButton, settingsButton, sync: () => send({ loud: true }),
   select: (n) => { if (!linked()) return; ui.selected = !n || ui.selected === n ? null : n; schedule(); },
-  day: (d) => { ui.day = ui.day === d ? null : d; schedule(); },
-  look: (n) => { ui.look = n; ui.selected = ui.day = null; schedule(); },
   showCategory: (n) => { ui.period = null; ui.filter = n; go('movimenti'); },
   showAll: () => { ui.period = null; ui.filter = null; go('movimenti'); },
   add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(true); },
@@ -201,7 +198,7 @@ function countUp() {
   cancelAnimationFrame(counting);
   if (!big) return;
   const to = Number(big.dataset.value), from = shown, t0 = performance.now();
-  if (calm.matches || from === to || document.hidden) { shown = to; return; }
+  if (calm.matches || from === to || document.hidden) { shown = to; big.textContent = money(to); return; }
   const tick = (now) => {
     const p = Math.min(1, (now - t0) / 550); shown = p < 1 ? from + (to - from) * (1 - (1 - p) ** 4) : to;
     big.textContent = money(p < 1 ? Math.round(shown) : to);
@@ -218,7 +215,7 @@ function draw() {
   const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
   const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
   const changed = next !== screen; screen = next;
-  if (changed) { ui.selected = ui.day = null; ui.leaving = false; ui.plan = null; ui.draft = null; ui.note = null; ui.editing = null; }
+  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; ui.note = null; ui.editing = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
   const categories = inOrder(store.alive('categorie'));
@@ -247,7 +244,7 @@ function draw() {
   if (changed) scrollTo(0, 0);
   const row = $('view').querySelector('.scroller'), chosen = row?.querySelector('[aria-pressed=true]');
   if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
-  if (orbs.el.isConnected && !entering) orbs.update(linked() ? [...(ui.look === 1 && S.budget > 0 ? [mainOrb(S, S.cats.find((c) => c.name === ui.selected))] : []), ...S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null }))] : SAMPLE, ui.selected);
+  if (orbs.el.isConnected && !entering) orbs.update(linked() ? [views.mainOrb(S, S.cats.find((c) => c.name === ui.selected)), ...S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null }))] : SAMPLE, ui.selected);
   countUp();
   renew();
 }

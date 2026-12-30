@@ -1,5 +1,5 @@
 // Le sfere delle categorie: più grande = più speso. Stanno ferme: si muovono solo se le trascini con il dito,
-// spingono le vicine e restano dove le lasci.
+// spingono le vicine e restano dove le lasci. Quella bianca al centro (main) è il riassunto del mese.
 import { h, button, wide } from './dom.js';
 import { icon, look } from './icons.js';
 
@@ -88,6 +88,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
       if (again || !o.placed) { o.placed = true; const a = o.i * 2.4; o.x = W / 2 + (o.main ? 0 : Math.cos(a) * W * 0.3); o.y = H / 2 + (o.main ? 0 : Math.sin(a) * H * 0.35); }
       o.px = o.x; o.py = o.y;
       o.b.style.width = o.b.style.height = `${o.r * 2}px`;
+      if (o.main) o.b.style.setProperty('--d', `${o.r * 2}px`);
       o.b.style.setProperty('--fs', `${fontFor(o.text, o.r).toFixed(1)}px`);
       o.b.className = `orb${o.main ? ' rest' : ''}${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}${o === lead ? ' lead' : ''}`;
     });
@@ -122,7 +123,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
         if (o.key !== key) {
           changed ||= o.value !== item.value || !item.main; o.main = item.main;
           o.key = key; o.value = item.value; o.text = item.text;
-          if (item.main) o.b.replaceChildren(h('span', {}, item.top), h('b', { style: { '--w': wide(item.text) } }, item.text, h('i', { class: 'cur' }, 'CHF')), h('small', {}, item.under));
+          if (item.main) o.b.replaceChildren(h('span', {}, item.top), h('b', { style: { '--w': wide(item.text) } }, h('span', { 'data-value': String(item.amount) }, item.text), h('i', { class: 'cur' }, 'CHF')), h('small', {}, item.under));
           else o.b.replaceChildren(h('i', { class: 'badge', style: { '--c': look(item.name).color } }, icon(item.name)), ...(item.text ? [h('span', { class: 'name' }, item.name), item.value ? h('b', {}, item.text, h('i', { class: 'cur' }, 'CHF')) : ''] : []));
           o.b.setAttribute('aria-label', item.main ? `${item.top}, ${item.text} franchi` : item.text ? `${item.name}, ${item.text} franchi` : item.name);
           o.b.toggleAttribute('data-ring', item.ratio !== null && item.ratio !== undefined);
