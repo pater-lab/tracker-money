@@ -72,9 +72,11 @@ const spentBy = (rows) => {
   return new Map([...by].map(([name, list]) => [name, sum(list)]));
 };
 
-export function totals(rows, fixed) {
+// Fisse: valgono gli importi confermati, più quelle ancora da confermare (solo nel mese in corso).
+export function totals(rows, due = 0) {
   const income = sum(rows.filter((m) => m.tipo === 'entrata').map((m) => m.importo));
   const spent = sum(rows.filter((m) => m.tipo === 'uscita').map((m) => m.importo));
+  const fixed = sum([due, ...rows.filter((m) => m.tipo === 'fissa').map((m) => m.importo)]);
   return { income, spent, fixed, saved: sum([income, -spent, -fixed]) };
 }
 
@@ -89,14 +91,20 @@ export function summarize(movements, categories, now) {
     byPeriod.get(key).push(m);
   }
   const variable = categories.filter((c) => c.tipo !== 'fissa');
-  const fixed = sum(categories.filter((c) => c.tipo === 'fissa').map((c) => c.budget));
+
+  // Fisse da confermare: nel mese in corso, e in quello prima se lì ne era già stata confermata qualcuna.
+  const paidIn = (key) => new Set((byPeriod.get(key) ?? []).filter((m) => m.tipo === 'fissa').map((m) => m.categoria));
+  const dueIn = (key) => { const paid = paidIn(key); return categories.filter((c) => c.tipo === 'fissa' && !paid.has(c.nome)); };
 
   const rows = byPeriod.get(current);
-  const start = periods.startOf(current), next = payday(current);
+  const start = periods.startOf(current), before = current - 1;
+  const due = [paidIn(before).size ? { key: before, date: fromDayNumber(dayNumber(start) - 1), items: dueIn(before) } : null,
+    { key: current, date: now, items: dueIn(current) }].filter((d) => d?.items.length);
+  const next = payday(current);
   const daysLeft = daysBetween(now, next);               // zero o meno: lo stipendio è in ritardo
   const elapsed = daysBetween(start, now) + 1;
   const length = Math.max(daysBetween(start, next), elapsed);
-  const t = totals(rows, fixed), by = spentBy(rows);
+  const t = totals(rows, sum(dueIn(current).map((c) => c.budget))), { fixed } = t, by = spentBy(rows);
   const budget = sum(variable.map((c) => c.budget)), left = sum([budget, -t.spent]);
 
   const names = variable.map((c) => c.nome);
@@ -110,8 +118,8 @@ export function summarize(movements, categories, now) {
   const forecast = early ? planned : sum([t.income, -fixed, -(t.spent / elapsed) * length]);
 
   const closed = [...byPeriod.keys()].filter((k) => k < current).sort((a, b) => a - b)
-    .map((key) => ({ key, ...totals(byPeriod.get(key), fixed) }));
+    .map((key) => ({ key, ...totals(byPeriod.get(key)) }));
 
-  return { periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, fixed,
+  return { periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
     daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, early, planned, forecast, closed };
 }

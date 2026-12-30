@@ -139,15 +139,43 @@ try {
     await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
     await phone.tab('Andamento'); await phone.has('Risparmio degli ultimi mesi');
     await phone.getByRole('button', { name: 'Storico' }).click(); await phone.has('Messi da parte nel 2026');
-    eq(await phone.big(), '2’500'); await phone.shot('9-storico');
+    eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.shot('9-storico');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle();
     for (const t of ['Andamento', 'Movimenti', 'Budget', 'Storico']) { await pc.tab(t); await pc.shot(`10-pc-${t.toLowerCase()}`); }
+  });
+  await test('fisse: si confermano, si cambiano, si saltano, senza doppioni', async () => {
+    const f = (p) => p.locator('#entry'), fixed = () => rows(g).filter((r) => r[1] === 'fissa').map((r) => [r[2], r[3]]);
+    await pc.tab('Budget');
+    for (const [n, v] of [['Telefono', '50'], ['Palestra', '']]) {
+      await pc.getByRole('button', { name: 'Aggiungi', exact: true }).nth(1).click(); await pc.waitForTimeout(100);
+      await pc.keyboard.type(n); await pc.keyboard.press('Tab'); await pc.waitForTimeout(100); if (v) await pc.keyboard.type(v); await pc.keyboard.press('Enter'); await pc.waitForTimeout(100);
+    }
+    await pc.idle(); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.idle();
+    const left = await phone.big(); await phone.shot('12-mese-fisse');
+    await phone.getByRole('button', { name: '3 spese fisse da confermare' }).click(); await phone.has('Fisse da confermare'); await phone.shot('13-fisse');
+    // stessa fissa confermata su due dispositivi, uno senza rete: una riga sola
+    await phone.context().setOffline(true); await phone.getByRole('button', { name: 'Pagata Affitto' }).click(); await phone.has('Pagata · Affitto 1’400');
+    await pc.tab('Movimenti'); await pc.shot('14-pc-fisse'); await pc.getByRole('button', { name: 'Pagata Affitto' }).click(); await pc.idle();
+    await phone.context().setOffline(false); await phone.waitForFunction(() => !/Aggiorno/.test(document.body.innerText)); await phone.tab('Mese'); await phone.getByRole('button', { name: /^(Invia|Aggiorna)/ }).first().click(); await phone.idle();
+    eq(fixed(), [['Affitto', 1400]]);
+    await phone.tab('Movimenti'); await phone.getByRole('button', { name: 'Cambia o salta Telefono' }).click(); await phone.has('Spesa fissa'); await phone.shot('15-fissa-modifica');
+    await f(phone).getByRole('button', { name: '5', exact: true }).click(); await f(phone).getByRole('button', { name: 'Conferma' }).click(); await phone.idle();
+    await phone.getByRole('button', { name: 'Pagata Palestra' }).click(); await f(phone).getByRole('button', { name: 'Salta' }).click(); await phone.idle(); await phone.has('Saltata · Palestra');
+    eq(fixed(), [['Affitto', 1400], ['Telefono', 505], ['Palestra', 0]]);
+    assert.ok(!(await phone.locator('.due').count())); await phone.has('più 1’905 di fisse'); await phone.shot('16-fisse-fatte');
+    await phone.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await phone.waitForTimeout(50); await phone.idle(); await phone.getByRole('button', { name: 'Pagata Palestra' }).waitFor();
+    await phone.getByRole('button', { name: /^Telefono/ }).click(); await f(phone).getByRole('button', { name: 'Elimina' }).click(); await phone.idle();
+    await phone.getByRole('button', { name: 'Pagata Telefono' }).click(); await phone.idle(); eq(fixed(), [['Affitto', 1400], ['Telefono', 50]]);
+    await phone.tab('Mese'); eq(await phone.big(), left, 'le fisse non toccano il budget'); await phone.has('Una spesa fissa da confermare');
+    await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle(); await pc.tab('Budget');
+    const n = pc.locator('input[value="Telefono"]'); await n.fill('Cellulare'); await n.press('Enter'); await pc.waitForTimeout(100); await pc.idle(); eq(fixed()[1], ['Cellulare', 50], 'le conferme seguono il nuovo nome');
   });
   await test('stipendio nuovo: parte febbraio', async () => {
     const later = await device(g, { time: '2027-01-26T09:00:00' }); all.push(later); await later.login();
     await later.has('Stipendio atteso'); await later.has('È arrivato lo stipendio?');
     await later.add('5000', 'Stipendio', { kind: 'Entrata', date: '2027-01-25' });
     eq(await later.locator('#view h1').innerText(), 'Febbraio'); eq(await later.big(), '500.50'); await later.has('30 giorni allo stipendio');
+    await later.has('Una spesa fissa da confermare di gennaio'); await later.has('3 spese fisse da confermare');
     g.tab(101).splice(g.tab(101).findIndex((r) => r[0] === 46412), 1); // si toglie a mano: sparisce anche dall'app
     await later.getByRole('button', { name: 'Aggiorna' }).first().click(); await later.idle(); eq(await later.locator('#view h1').innerText(), 'Gennaio');
   });

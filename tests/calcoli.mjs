@@ -37,6 +37,19 @@ eq([Math.round(s.forecast), s.planned, s.early], [1347, 1570, false]);
 eq(s.cats.map((x) => x.left), [180, 190, 815]);
 eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
 eq(s.byPeriod.get(s.current).length, 4);
+// Fisse: finché non sono confermate conta il previsto, poi l'importo vero. Saltata vale zero.
+const fix = (data, importo, categoria = 'Affitto') => ({ data, importo, categoria, tipo: 'fissa' });
+eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2026-12-30', ['Affitto']]]);
+cats.push({ nome: 'Telefono', budget: 50, tipo: 'fissa' });
+s = c.summarize([...rows, fix('2026-12-28', 1450.5)], cats, '2026-12-30');
+eq([s.fixed, s.saved, s.spent, s.left, s.due.length], [1500.5, 2654.5, 845, 1185, 1], 'non toccano il budget delle categorie');
+s = c.summarize([...rows, fix('2026-12-28', 1450.5), fix('2026-12-28', 0, 'Telefono')], cats, '2026-12-30');
+eq([s.fixed, s.due], [1450.5, []]);
+// Mese nuovo: gennaio tiene i suoi importi anche se poi cambia il previsto, e ricorda la fissa dimenticata
+s = c.summarize([...rows, fix('2026-12-28', 1450.5), pay('2027-01-25')], cats.map((x) => ({ ...x, budget: x.budget * 2 })), '2027-01-26');
+eq([s.fixed, s.closed.at(-1).fixed, s.closed.at(-1).saved, s.closed[0].fixed], [2900, 1450.5, 2704.5, 0]);
+eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2027-01-24', ['Telefono']], [K(2027, 2), '2027-01-26', ['Affitto', 'Telefono']]]);
+cats.pop();
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
 eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3 }, 199.7, -2]);

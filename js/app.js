@@ -58,12 +58,19 @@ function syncButton(extra = '') {
   return button(ui.busy ? 'Aggiorno…' : n ? `Invia ${n}` : 'Aggiorna', () => send({ loud: true }), { class: `text ${extra}${n && !ui.busy ? ' warn' : ''}`, disabled: ui.busy });
 }
 
+// --- Fisse. L'id dice quale fissa e quale mese: confermarla da due dispositivi non crea doppioni.
+const paidText = (m) => (m.importo ? `Pagata · ${m.categoria} ${money(m.importo)}` : `Saltata · ${m.categoria}`);
+function fixedRow(c, { key, date }) {
+  const id = `fissa-${key}-${c.id}`, old = store.state.movimenti[id];
+  return { id: old && !old.eliminato ? crypto.randomUUID() : id, tipo: 'fissa', categoria: c.nome, importo: c.budget, data: date, commento: '' };
+}
+
 // --- Inserimento
 const entry = createEntry($('entry'), {
   categories: names,
-  onSave(m) {
+  onSave({ fresh, ...m }) {          // fresh: fissa da confermare, ha già il suo id
     const isNew = !m.id, row = { ...m, id: m.id ?? crypto.randomUUID() };
-    if (!change('movimenti', row, `${isNew ? 'Salvata' : 'Modificata'} · ${m.categoria} ${money(m.importo)}`)) return;
+    if (!change('movimenti', row, fresh ? paidText(m) : `${isNew ? 'Salvata' : 'Modificata'} · ${m.categoria} ${money(m.importo)}`)) return;
     send();                       // prima di chiudere: il tocco deve essere ancora valido per Google
     closeEntry();
     beam.play({ flash: true });
@@ -88,6 +95,13 @@ const act = {
   add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(); },
   addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(); if (wide.matches) $('entry').querySelector('.sum').focus(); },
   edit: (m) => { entry.load(m); openEntry(); },
+  payFixed(c, due) {
+    if (!c.budget) return act.editFixed(c, due); // senza importo previsto: prima va scritto
+    const row = fixedRow(c, due);
+    if (change('movimenti', row, paidText(row))) send();
+  },
+  editFixed: (c, due) => { entry.load({ ...fixedRow(c, due), fresh: true }); openEntry(); },
+  showDue: (key) => { ui.period = key; ui.filter = null; go('movimenti'); },
   filter: (n) => { ui.filter = n; schedule(); },
   period: (k) => { ui.period = k; schedule(); },
   bar: (k) => { ui.bar = k; schedule(); },
@@ -96,7 +110,7 @@ const act = {
   rename(c, raw) {
     const nome = raw.trim(), taken = store.alive('categorie').some((o) => o.id !== c.id && o.nome.toLowerCase() === nome.toLowerCase());
     if (!nome || nome === c.nome || taken) { if (taken) toast(`"${nome}" esiste già.`); return schedule(true); }
-    const moved = c.tipo === 'fissa' ? [] : store.alive('movimenti').filter((m) => m.tipo === 'uscita' && m.categoria === c.nome).map((m) => ({ ...m, categoria: nome }));
+    const kind = c.tipo === 'fissa' ? 'fissa' : 'uscita', moved = store.alive('movimenti').filter((m) => m.tipo === kind && m.categoria === c.nome).map((m) => ({ ...m, categoria: nome }));
     if (change('categorie', { ...store.state.categorie[c.id], nome })) { if (moved.length) change('movimenti', moved); send({ tap: false }); }
   },
   amount(c, raw) {

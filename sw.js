@@ -1,6 +1,6 @@
 // Tiene una copia dell'app sul dispositivo: si apre subito, anche senza rete.
 // VERSION cambia a ogni pubblicazione (node tools/versione.mjs): così arriva l'aggiornamento. I dati non passano da qui.
-const VERSION = 'spese-97a84b4faa';
+const VERSION = 'spese-0e2b12ced5';
 const FILES = ["./","style.css","manifest.webmanifest","icon-192.png","icon-512.png","fonts/host-grotesk.woff2","js/app.js","js/auth.js","js/calc.js","js/config.js","js/dom.js","js/entry.js","js/fibre.js","js/sheet.js","js/store.js","js/sync.js","js/views.js"];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION)

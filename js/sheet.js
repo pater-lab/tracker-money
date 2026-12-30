@@ -73,11 +73,11 @@ function readDate(v) {
   return it ? `${it[3]}-${it[2].padStart(2, '0')}-${it[1].padStart(2, '0')}` : s;
 }
 const parse = {
-  movimenti: (c) => ({ data: readDate(c.data), tipo: text(c.tipo).toLowerCase() === 'entrata' ? 'entrata' : 'uscita', categoria: text(c.categoria) || 'Extra', importo: parseAmount(c.importo), commento: text(c.commento) }),
+  movimenti: (c) => ({ data: readDate(c.data), tipo: ['entrata', 'fissa'].find((t) => t === text(c.tipo).toLowerCase()) ?? 'uscita', categoria: text(c.categoria) || 'Extra', importo: parseAmount(c.importo), commento: text(c.commento) }),
   categorie: (c) => ({ nome: text(c.nome), tipo: text(c.tipo).toLowerCase() === 'fissa' ? 'fissa' : 'variabile', budget: parseAmount(c.budget || 0) }),
 };
 const valid = {
-  movimenti: (r) => isDate(r.data) && r.importo > 0,
+  movimenti: (r) => isDate(r.data) && (r.importo > 0 || (r.tipo === 'fissa' && r.importo === 0)), // fissa a zero: saltata quel mese
   categorie: (r) => r.nome !== '' && r.budget >= 0,
 };
 

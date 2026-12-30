@@ -28,6 +28,8 @@ export function mese(S, ui, act) {
       : !hasBudget ? lead('Imposta il budget', 'per sapere quanto puoi spendere al giorno.', () => act.go('budget'))
         : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
           : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
+    S.due.length ? h('div', {}, S.due.map((d) => h('button', { type: 'button', class: 'move small', onclick: () => act.showDue(d.key) },
+      h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(S, d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
     h('section', {}, h('div', { class: 'row small' }, h('h2', { class: 'small' }, 'Categorie'), button('Budget', () => act.go('budget'), { class: 'text phone' })),
       h('div', { class: 'cats' }, S.cats.map((c) => h('button', { type: 'button', class: `cat${sel && sel !== c ? ' off' : ''}`, 'aria-pressed': String(sel === c), onclick: () => act.select(c.name) },
         h('span', { class: 'row' }, h('span', {}, c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)}` : ' spesi')),
@@ -35,25 +37,32 @@ export function mese(S, ui, act) {
   ];
 }
 
+const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
 export function movimenti(S, ui, act) {
   const keys = [...S.byPeriod.keys()].filter((k) => k <= S.current).sort((a, b) => a - b);
   const key = keys.includes(ui.period) ? ui.period : S.current, i = keys.indexOf(key), all = S.byPeriod.get(key);
-  const rows = all.filter((m) => !ui.filter || (ui.filter === 'Entrate' ? m.tipo === 'entrata' : m.tipo === 'uscita' && m.categoria === ui.filter));
+  const rows = all.filter((m) => !ui.filter || (ui.filter in KINDS ? m.tipo === KINDS[ui.filter] : m.tipo === 'uscita' && m.categoria === ui.filter));
   const names = [...new Set(all.filter((m) => m.tipo === 'uscita').map((m) => m.categoria))].sort((a, b) => S.cats.findIndex((c) => c.name === a) - S.cats.findIndex((c) => c.name === b));
-  const filters = [null, ...names, ...(all.some((m) => m.tipo === 'entrata') ? ['Entrate'] : [])], now = today();
+  const filters = [null, ...names, ...Object.keys(KINDS).filter((k) => all.some((m) => m.tipo === KINDS[k]))], now = today();
+  const due = !ui.filter || ui.filter === 'Fisse' ? S.due.find((d) => d.key === key) : null, t = totals(rows);
   if (ui.filter && !filters.includes(ui.filter)) filters.push(ui.filter);
   const days = [...new Set(rows.map((m) => m.data))].sort().reverse();
   const step = (d, text, say) => button(text, () => act.period(keys[i + d]), { class: 'text', 'aria-label': say, disabled: !keys[i + d], style: { minWidth: '44px', textAlign: 'center', visibility: keys[i + d] ? 'visible' : 'hidden' } });
   return [
     h('header', { class: 'keep' }, h('h1', {}, 'Movimenti'), h('div', { class: 'row', style: { gap: '4px' } }, step(-1, '‹', 'Mese precedente'), h('span', { class: 'small' }, label(S, key)), step(1, '›', 'Mese successivo'))),
     h('div', { class: 'scroller' }, filters.map((n) => chip(n ?? 'Tutti', ui.filter === n, () => act.filter(n)))),
-    h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(totals(rows, 0).income)} CHF entrati` : `${money(totals(rows, 0).spent)} CHF spesi`),
+    h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(t.income)} CHF entrati` : ui.filter === 'Fisse' ? `${money(t.fixed)} CHF di fisse`
+      : `${money(t.spent)} CHF spesi${t.fixed ? `, più ${money(t.fixed)} di fisse` : ''}`),
+    due ? h('section', { class: 'due' }, h('div', { class: 'day small dim' }, h('h2', { class: 'small' }, 'Fisse da confermare'), h('span', {}, money(sum(due.items.map((c) => c.budget))))),
+      due.items.map((c) => h('div', { class: 'move' },
+        h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, h('span', {}, c.nome, h('small', {}, 'Tocca per cambiare o saltare')), h('span', {}, c.budget ? money(c.budget) : '')),
+        button('Pagata', () => act.payFixed(c, due), { class: 'chip', 'aria-label': `Pagata ${c.nome}` })))) : null,
     h('div', {}, days.map((d) => {
-      const list = rows.filter((m) => m.data === d).sort((a, b) => (a.modificato < b.modificato ? 1 : -1)), spent = totals(list, 0).spent;
+      const list = rows.filter((m) => m.data === d).sort((a, b) => (a.modificato < b.modificato ? 1 : -1)), day = totals(list), spent = sum([day.spent, day.fixed]);
       return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? money(spent) : '')),
         list.map((m) => h('button', { type: 'button', class: 'move', onclick: () => act.edit(m) }, h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
-          h('span', { class: m.tipo === 'entrata' ? 'in' : '' }, (m.tipo === 'entrata' ? '+' : '') + money(m.importo))))];
-    }).flat(2), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
+          h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? (m.tipo === 'entrata' ? '+' : '') + money(m.importo) : 'Saltata')))];
+    }).flat(2), rows.length || due ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
   ];
 }
 
@@ -101,7 +110,7 @@ export function budget(S, ui, act, categories) {
   };
   return [
     title('Budget', button('Fatto', () => act.go(''), { class: 'text on' })),
-    h('div', { class: 'columns' }, group('variabile', 'Categorie'), group('fissa', 'Spese fisse', 'Contano da sole in ogni mese: non serve registrarle.')),
+    h('div', { class: 'columns' }, group('variabile', 'Categorie'), group('fissa', 'Spese fisse', 'L’importo previsto. Ogni mese le confermi in Movimenti quando le paghi.')),
     h('section', { class: 'section' }, h('div', { class: 'row' }, h('h2', {}, 'I tuoi dati'), act.syncButton()),
       ui.sheetUrl ? h('a', { href: ui.sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Apri il foglio Google') : null,
       button(ui.leaving ? 'Tocca ancora per confermare' : 'Esci da questo dispositivo', act.leave, { class: 'plain' }),

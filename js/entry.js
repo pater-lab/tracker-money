@@ -19,7 +19,9 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
   const note = h('input', { type: 'text', 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '200', autocomplete: 'off', oninput: () => { e.commento = note.value; } });
   const chips = h('div', { class: 'chips' });
-  const remove = button('Elimina', () => onDelete(e.id), { class: 'ghost' });
+  const fixed = h('span', { class: 'text on' }, 'Spesa fissa');
+  // Una fissa ancora da confermare si può saltare: resta segnata a zero per quel mese.
+  const remove = button('Elimina', () => (e.fresh ? onSave({ ...e, importo: 0, commento: e.commento.trim() }) : onDelete(e.id)), { class: 'ghost' });
   const save = h('button', { type: 'submit', class: 'main' }, 'Salva');
   const close = button('Chiudi', () => onClose(), { class: 'text' });
 
@@ -34,7 +36,7 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   }, { 'aria-label': k === '←' ? 'Cancella' : k === ',' ? 'Virgola' : k }));
 
   form.append(
-    h('div', { class: 'row' }, h('div', { class: 'kind', role: 'group', 'aria-label': 'Tipo' }, kinds.map((k) => k.b)), close),
+    h('div', { class: 'row' }, h('div', { class: 'kind', role: 'group', 'aria-label': 'Tipo' }, kinds.map((k) => k.b), fixed), close),
     h('div', {}, amount, under), slot,
     h('div', { class: 'when' }, date, note), chips,
     h('div', { class: 'keys phone' }, keys),
@@ -48,7 +50,9 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   });
 
   function draw() {
-    kinds.forEach(({ tipo, b }) => b.setAttribute('aria-pressed', String(tipo === e.tipo)));
+    const isFixed = e.tipo === 'fissa', edit = e.id && !e.fresh;
+    kinds.forEach(({ tipo, b }) => { b.hidden = isFixed; b.setAttribute('aria-pressed', String(tipo === e.tipo)); });
+    fixed.hidden = !isFixed; chips.hidden = isFixed;
     if (amount.value !== e.importo) amount.value = e.importo;
     amount.classList.toggle('long', e.importo.length > 6);
     under.textContent = `CHF · ${e.tipo === 'entrata' && e.categoria === SALARY ? `apre ${periodName(periodOpenedBy(e.data)).toLowerCase()}` : e.categoria}`;
@@ -57,9 +61,10 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     const names = e.tipo === 'entrata' ? INCOME : categories();
     chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => chip(n, n === e.categoria, () => set({ categoria: n }))));
     remove.hidden = !e.id;
+    remove.textContent = e.fresh ? 'Salta' : 'Elimina';
     close.classList.toggle('phone', !e.id);
     close.textContent = 'Chiudi';
-    save.textContent = e.id ? 'Salva modifica' : 'Salva';
+    save.textContent = e.fresh ? 'Conferma' : edit ? 'Salva modifica' : 'Salva';
     save.disabled = !(value() > 0);
   }
 
@@ -67,7 +72,7 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   return {
     slot,
     reset(cat, tipo) { e = blank(cat); if (tipo === 'entrata') Object.assign(e, { tipo, categoria: SALARY }); draw(); },
-    load(m) { e = { ...m, importo: String(m.importo) }; draw(); },
+    load(m) { e = { ...m, importo: m.importo ? String(m.importo) : '' }; draw(); },
     refresh() { if (!e.id && e.tipo === 'uscita' && !categories().includes(e.categoria)) e.categoria = categories()[0] ?? 'Extra'; draw(); },
     // Su telefono si usa il tastierino dell'app, non quello di Android.
     setKeypad(on) { amount.readOnly = on; amount.inputMode = on ? 'none' : 'decimal'; },
