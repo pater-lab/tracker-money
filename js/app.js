@@ -13,9 +13,9 @@ import { h, button } from './dom.js';
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia('(min-width: 960px)');
 const orbs = createOrbs({ onTap: (name) => act.select(name) }), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false, draft: null, note: null };
-const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget' };
-const TABS = [['', 'Mese'], ['movimenti', 'Movimenti'], ['andamento', 'Andamento'], ['storico', 'Storico', 'wide'], ['budget', 'Budget', 'wide']];
+const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, year: null, open: null, editing: null, leaving: false, draft: null, note: null };
+const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget', impostazioni: 'impostazioni' };
+const TABS = [['', 'Mese', 'month'], ['movimenti', 'Movimenti', 'list'], ['andamento', 'Andamento', 'trend'], ['storico', 'Storico', 'trend', 'wide'], ['budget', 'Budget', 'goal']];
 
 let screen = '', openedHere = false, S;
 const route = () => location.hash.slice(1);
@@ -72,6 +72,8 @@ function syncButton(extra = '') {
   return b;
 }
 
+const settingsButton = (extra = '') => { const b = button('', () => go('impostazioni'), { class: `chip sync round ${extra}`, 'aria-label': 'Impostazioni', ...(screen === 'impostazioni' && { 'aria-current': 'page' }) }); b.append(glyph('sliders')); return b; };
+
 // --- Fisse. L'id dice quale fissa e quale mese: confermarla da due dispositivi non crea doppioni.
 const paidText = (m) => (m.importo ? `Pagata · ${m.categoria} ${money(m.importo)}` : `Saltata · ${m.categoria}`);
 function fixedRow(c, { key, date }) {
@@ -109,9 +111,10 @@ function closeEntry() {
 }
 
 const act = {
-  go, syncButton, sync: () => send({ loud: true }),
+  go, syncButton, settingsButton, sync: () => send({ loud: true }),
   select: (n) => { if (!linked()) return; ui.selected = ui.selected === n ? null : n; schedule(); },
   showCategory: (n) => { ui.period = null; ui.filter = n; go('movimenti'); },
+  showAll: () => { ui.period = null; ui.filter = null; go('movimenti'); },
   add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(true); },
   addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(true); },
   edit: (m) => { entry.load(m); openEntry(); },
@@ -125,8 +128,8 @@ const act = {
   note: (id) => { ui.note = ui.note === id ? null : id; schedule(); },
   filter: (n) => { ui.filter = n; ui.note = null; schedule(); },
   period: (k) => { ui.period = k; schedule(); },
-  bar: (k) => { ui.bar = k; schedule(); },
   year: (y) => { ui.year = y; ui.open = null; schedule(); },
+  month: (k) => { ui.open = k; schedule(); },
   open: (k) => { ui.open = ui.open === k ? null : k; schedule(); },
   rename(c, raw) {
     const nome = raw.trim(), taken = store.alive('categorie').some((o) => o.id !== c.id && o.nome.toLowerCase() === nome.toLowerCase());
@@ -141,11 +144,23 @@ const act = {
     if (c.id === ui.draft?.id) { ui.draft = { ...c, budget }; return schedule(); }
     if (change('categorie', { ...store.state.categorie[c.id], budget })) send({ tap: false });
   },
-  addCategory(tipo) {
-    ui.draft = { id: crypto.randomUUID(), nome: '', tipo, budget: 0 }; // si salva solo quando ha un nome
-    focusKey = `${ui.draft.id}-nome`; schedule();
+  // Più e Meno: di 10 in 10, di 50 in 50 dai 500 in su. L'invio aspetta che tu abbia finito di toccare.
+  step(c, d, field) {
+    const now = parseAmount(field.value) || 0, by = now + d >= 500 ? 50 : 10, budget = Math.max(0, d > 0 ? (Math.floor(now / by) + 1) * by : (Math.ceil(now / by) - 1) * by);
+    field.value = budget || '';
+    if (c.id === ui.draft?.id) { ui.draft = { ...ui.draft, budget }; return schedule(); }
+    if (change('categorie', { ...store.state.categorie[c.id], budget })) { clearTimeout(sendLater); sendLater = setTimeout(() => send({ tap: false }), 800); }
   },
-  removeCategory(c) { if (c.id === ui.draft?.id) { ui.draft = null; return schedule(); } change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
+  editBudget(id) {
+    document.activeElement?.blur?.(); // salva quello che stavi scrivendo
+    ui.draft = null; ui.editing = id; schedule();
+  },
+  addCategory(tipo) {
+    document.activeElement?.blur?.();
+    ui.draft = { id: crypto.randomUUID(), nome: '', tipo, budget: 0 }; // si salva solo quando ha un nome
+    ui.editing = ui.draft.id; focusKey = `${ui.draft.id}-nome`; schedule();
+  },
+  removeCategory(c) { ui.editing = null; if (c.id === ui.draft?.id) { ui.draft = null; return schedule(); } change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
   // Import: prima si legge il file e si mostra cosa succede, poi si conferma.
   async readImport(file) {
     try { ui.plan = planImport(readFile(await file.text()), store.state); } catch (e) { ui.plan = null; toast(e.message); }
@@ -191,7 +206,7 @@ function countUp() {
   };
   tick(t0);
 }
-let queued = false, focusKey = null;
+let queued = false, focusKey = null, sendLater;
 function schedule(discard = false) {
   if (discard === true) document.activeElement?.blur?.();
   if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); }
@@ -200,7 +215,7 @@ function draw() {
   const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
   const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
   const changed = next !== screen; screen = next;
-  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; ui.note = null; }
+  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; ui.note = null; ui.editing = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
   const categories = inOrder(store.alive('categorie'));
@@ -216,10 +231,10 @@ function draw() {
   }
 
   $('nav').hidden = !linked();
-  $('nav').replaceChildren(h('div', { class: 'tabs' }, TABS.map(([to, name, extra]) => {
-    const here = screen === to || (!wide.matches && ((to === 'andamento' && screen === 'storico') || (to === '' && screen === 'budget')));
-    return button(name, () => go(to), { class: `text ${extra ?? ''}`, ...(here && { 'aria-current': 'page' }) });
-  })), h('span', { class: 'small dim wide days' }, `${views.label(S.current)}, ${views.daysText(S).toLowerCase()}`), syncButton('wide'), button('', act.add, { class: 'add', 'aria-label': 'Aggiungi movimento' }));
+  $('nav').replaceChildren(h('div', { class: 'tabs' }, TABS.map(([to, name, picture, extra]) => {
+    const here = screen === to || (!wide.matches && ((to === 'andamento' && screen === 'storico') || (to === '' && screen === 'impostazioni')));
+    return h('button', { type: 'button', onclick: () => go(to), class: `text ${extra ?? ''}`, ...(here && { 'aria-current': 'page' }) }, glyph(picture), name);
+  })), h('span', { class: 'small dim wide days' }, `${views.label(S.current)}, ${views.daysText(S).toLowerCase()}`), syncButton('wide'), settingsButton('wide'), button('', act.add, { class: 'add', 'aria-label': 'Aggiungi movimento' }));
 
   $('entry').hidden = !linked();
   $('entry').classList.toggle('open', entering);

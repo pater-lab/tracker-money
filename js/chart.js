@@ -1,6 +1,6 @@
 // Quanto hai speso, giorno per giorno: la linea sale quando spendi e resta piatta quando non spendi.
 import { h, svg } from './dom.js';
-import { money, shortDate, longDate } from './calc.js';
+import { MONTHS, money, shortDate, longDate, periodName } from './calc.js';
 
 // Tacche tonde: 1, 2 o 5 seguito da zeri, al massimo quattro.
 function ticks(top) {
@@ -35,4 +35,18 @@ export function spendChart({ days, length, end, budget }) {
   }
   show(last);
   return h('div', { class: 'chart' }, read, plot, h('div', { class: 'row small dim' }, h('span', {}, shortDate(days[0].date)), h('span', {}, shortDate(end))));
+}
+
+// Il totale dell'anno mese per mese: in ogni colonna, sotto quello che c'era già e sopra quello che il mese ha aggiunto (o tolto).
+export function yearChart(months, chosen, onpick) {
+  const totals = months.map((m) => m.total), hi = Math.max(0, ...totals), lo = Math.min(0, ...totals), span = hi - lo || 1;
+  const block = (a, b, kind) => (a === b ? null : h('i', { class: kind, style: { bottom: `${(Math.min(a, b) - lo) / span * 100}%`, height: `${Math.abs(a - b) / span * 100}%` } }));
+  return h('div', { class: 'year' }, MONTHS.map((name, i) => {
+    const m = months.find((x) => x.key % 12 === i), text = name.slice(0, 3).toLowerCase();
+    if (!m) return h('div', { class: 'col' }, h('span', { class: 'stack' }), text);
+    const from = m.total - m.saved, same = from * m.total <= 0 ? 0 : Math.abs(from) < Math.abs(m.total) ? from : m.total;
+    return h('button', { type: 'button', class: 'col', 'data-key': `mese-${m.key}`, 'aria-pressed': String(m === chosen), onclick: () => onpick(m.key),
+      'aria-label': `${periodName(m.key)}${m.next ? ', previsione' : ''}: ${money(m.saved)} franchi, totale ${money(m.total)}` },
+    h('span', { class: 'stack' }, lo < 0 ? h('i', { class: 'zero', style: { bottom: `${-lo / span * 100}%` } }) : null, block(0, same, 'base'), block(from, m.total, m.next ? 'next' : m.saved < 0 ? 'less' : 'more')), text);
+  }));
 }

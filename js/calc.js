@@ -70,7 +70,7 @@ const place = CATEGORY_ORDER.map((n) => n.toLowerCase());
 const rank = (c) => { const i = place.indexOf(c.nome.toLowerCase()); return i < 0 ? place.length - 1.5 : i; };
 export const inOrder = (categories) => [...categories].sort((a, b) => rank(a) - rank(b));
 
-const spentBy = (rows) => {
+export const spentBy = (rows) => {
   const by = new Map();
   for (const m of rows) if (m.tipo === 'uscita') by.set(m.categoria, [...(by.get(m.categoria) ?? []), m.importo]);
   return new Map([...by].map(([name, list]) => [name, sum(list)]));
@@ -92,6 +92,15 @@ export function dailySpend(rows, start, end) {
     total = sum([total, day]); days.push({ date, spent: day, total });
   }
   return days;
+}
+
+// Quanto avanza ogni mese di un anno, sommato: il totale conta solo i mesi chiusi. next è il mese in corso, con la sua previsione.
+export function savings(closed, year, next = null) {
+  let total = 0;
+  const months = closed.filter((p) => periodYear(p.key) === year).map((p) => { total = sum([total, p.saved]); return { ...p, total }; });
+  const real = total;
+  if (next && periodYear(next.key) === year) months.push({ ...next, total: sum([total, next.saved]), next: true });
+  return { year, total: real, months };
 }
 
 // Tutto quello che serve alle schermate, da movimenti e categorie.
@@ -134,6 +143,9 @@ export function summarize(movements, categories, now) {
   const closed = [...byPeriod.keys()].filter((k) => k < current).sort((a, b) => a - b)
     .map((key) => ({ key, ...totals(byPeriod.get(key)) }));
 
+  // Una previsione ha senso solo con un'entrata, e nei primi giorni solo se c'è un budget.
+  const expected = t.income && (!early || budget) ? { key: current, saved: Math.round(forecast) } : null;
+
   // Dati del grafico giornaliero di un mese, in corso o chiuso.
   const chart = (key) => {
     const from = periods.startOf(key), open = key === current, days = dailySpend(byPeriod.get(key) ?? [], from, open ? now : fromDayNumber(dayNumber(periods.startOf(key + 1)) - 1));
@@ -142,5 +154,8 @@ export function summarize(movements, categories, now) {
   };
 
   return { chart, periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
-    daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, early, planned, forecast, closed };
+    daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, early, planned, forecast, closed, expected,
+    // Per scegliere un budget: dove arriva la categoria di questo passo, e la media dei mesi chiusi.
+    pace: (n) => (early ? null : Math.round((by.get(n) ?? 0) / elapsed * length)),
+    usual: (n) => { const past = closed.filter((p) => p.income).slice(-6); return past.length ? Math.round(sum(past.map((p) => spentBy(byPeriod.get(p.key)).get(n) ?? 0)) / past.length) : null; } };
 }

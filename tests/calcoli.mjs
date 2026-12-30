@@ -59,6 +59,17 @@ s = c.summarize([...rows, fix('2026-12-28', 1450.5), pay('2027-01-25')], cats.ma
 eq([s.fixed, s.closed.at(-1).fixed, s.closed.at(-1).saved, s.closed[0].fixed], [2900, 1450.5, 2704.5, 0]);
 eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2027-01-24', ['Telefono']], [K(2027, 2), '2027-01-26', ['Affitto', 'Telefono']]]);
 cats.pop();
+// Totale dell'anno: si sommano solo i mesi chiusi; quello in corso entra come previsione. Un mese in perdita lo fa scendere.
+const sv = [[K(2026, 12), 50], [K(2027, 1), 1000.1], [K(2027, 2), -300.2], [K(2027, 3), 200.3]].map(([key, saved]) => ({ key, saved }));
+let y = c.savings(sv, 2027, { key: K(2027, 4), saved: 600 });
+eq([y.total, y.months.map((m) => m.total), y.months.at(-1).next], [900.2, [1000.1, 699.9, 900.2, 1500.2], true]);
+y = c.savings(sv, 2026, { key: K(2027, 4), saved: 600 }); eq([y.total, y.months.length], [50, 1], 'la previsione resta nel suo anno');
+eq(c.savings([], 2027), { year: 2027, total: 0, months: [] });
+s = c.summarize([...rows, fix('2026-12-28', 1450.5), pay('2027-01-25', 4000), out('2027-01-26', 100)], cats, '2027-02-10');
+y = c.savings(s.closed, 2027, s.expected); eq([y.total, y.total], [s.closed.at(-1).saved, 2704.5]); eq(y.months.at(-1).saved, Math.round(s.forecast));
+eq([s.pace('Spesa'), s.usual('Spesa'), s.usual('Auto')], [Math.round(100 / 17 * 31), 120, 210]);
+s = c.summarize([pay('2026-12-29')], cats.map((x) => ({ ...x, budget: 0 })), '2026-12-30'); eq([s.expected, s.pace('Spesa'), s.usual('Spesa')], [null, null, null], 'primi giorni senza budget: nessuna previsione');
+eq(c.summarize([out('2026-12-30', 5)], cats, '2026-12-30').expected, null, 'senza stipendio nessuna previsione');
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
 eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3, moves: 2 }, 199.7, -2]);
