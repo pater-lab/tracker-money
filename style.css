@@ -57,18 +57,21 @@ body::before { content: ''; position: fixed; z-index: -1; inset: 0; background: 
 /* --- Schermate --- */
 #view { max-width: 480px; margin: 0 auto; padding: 12px var(--pad) calc(128px + var(--foot)); display: flex; flex-direction: column; gap: 12px; }
 #view > header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+/* CHF accanto agli importi, più piccolo del numero */
+.cur { font-style: normal; font-size: max(.62em, 9px); margin-left: .28em; letter-spacing: .01em; opacity: .7; }
+.move .cur, .day .cur { font-size: 12px; }
 /* Sfere delle categorie (orbs.js) */
 .orbs { position: relative; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)); height: clamp(230px, 41dvh, 380px); touch-action: pan-y; overflow: hidden; }
 .orb { --c: var(--blue); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff;
   background: radial-gradient(ellipse 46% 26% at 50% 9%, rgba(255,255,255,.5), transparent),
     radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--c) 26%, #0B0D17) 0, color-mix(in srgb, var(--c) 40%, #0B0D17) 50%, color-mix(in srgb, var(--c) 94%, #fff) 100%);
   box-shadow: 0 14px 36px -14px color-mix(in srgb, var(--c) 70%, transparent), inset 0 -6px 18px color-mix(in srgb, var(--c) 55%, transparent); }
-.orbs .orb { position: absolute; left: 0; top: 0; touch-action: pan-y; will-change: transform; transition: opacity .3s; user-select: none; }
+.orbs .orb { position: absolute; left: 0; top: 0; touch-action: pan-y; transition: opacity .3s; user-select: none; }
 .orb .icon { width: 22px; height: 22px; }
 .orb .name { display: none; max-width: 82%; font-size: 13px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.orb b { display: none; font-weight: 400; letter-spacing: -.02em; }
-.orb.medium b, .orb.large b { display: block; font-size: 15px; line-height: 1.2; }
-.orb.large b { font-size: 24px; }
+.orb b { font-weight: 400; font-size: var(--fs, 15px); line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; }
+.orb.small { gap: 1px; }
+.orb.small .icon { width: 17px; height: 17px; }
 .orb.large .name { display: block; margin-top: 4px; }
 .orb.empty { opacity: .62; }
 .orbs.picking .orb { opacity: .34; }
@@ -92,7 +95,7 @@ body::before { content: ''; position: fixed; z-index: -1; inset: 0; background: 
 .move > span:not(:last-child), .move > span:first-child { flex: 1; min-width: 0; }
 .move.small { font-size: 15px; }
 .move small { display: block; font-size: 15px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.due > .move > button:first-child { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.due > .move > button:first-child { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .due > .move > button > span:not(:last-child) { flex: 1; min-width: 0; }
 .move .in { color: var(--ice); }
 .plainlist .when { flex: 0 0 96px !important; }

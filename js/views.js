@@ -9,6 +9,7 @@ const pct = (n) => `${Math.max(0, Math.min(100, n * 100))}%`;
 const bar = (ratio, over, color) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio), ...(color && !over && { background: color }) } }));
 const badge = (name) => h('i', { class: 'badge', style: { '--c': look(name).color } }, icon(name));
 const pill = (name, on, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick, ...(name && !(name in KINDS) && { style: { '--c': look(name).color } }) }, name && !(name in KINDS) ? icon(name) : null, name ?? 'Tutti');
+const chf = (n) => [money(n), h('i', { class: 'cur' }, 'CHF')];
 const title = (text, ...rest) => h('header', {}, h('h1', { class: 'where' }, text), ...rest);
 export const label = (key) => `${periodName(key)} ${periodYear(key)}`;
 export const daysText = (S) => (S.daysLeft > 1 ? `${S.daysLeft} giorni allo stipendio` : S.daysLeft === 1 ? 'Domani lo stipendio' : 'Stipendio atteso');
@@ -58,19 +59,19 @@ export function movimenti(S, ui, act) {
     h('div', { class: 'scroller' }, filters.map((n) => pill(n, ui.filter === n, () => act.filter(n)))),
     one ? h('p', { class: 'small dim' }, rows.length ? `${money(t.spent)} CHF in ${rows.length === 1 ? 'una spesa' : `${rows.length} spese, in media ${money(t.spent / rows.length)}`}` : '0 CHF')
       : h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(t.income)} CHF entrati` : ui.filter === 'Fisse' ? `${money(t.fixed)} CHF di fisse`
-      : `${money(t.spent)} CHF spesi${t.fixed ? `, più ${money(t.fixed)} di fisse` : ''}`),
-    due ? h('section', { class: 'due' }, h('div', { class: 'day small dim' }, h('h2', { class: 'small' }, 'Fisse da confermare'), h('span', {}, money(sum(due.items.map((c) => c.budget))))),
+      : `${money(t.spent)} CHF spesi${t.fixed ? `, più ${money(t.fixed)} CHF di fisse` : ''}`),
+    due ? h('section', { class: 'due' }, h('div', { class: 'day small dim' }, h('h2', { class: 'small' }, 'Fisse da confermare'), h('span', {}, chf(sum(due.items.map((c) => c.budget))))),
       due.items.map((c) => h('div', { class: 'move' },
-        h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, badge(c.nome), h('span', {}, c.nome, h('small', {}, 'Cambia o salta')), h('span', {}, c.budget ? money(c.budget) : '')),
+        h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, badge(c.nome), h('span', {}, c.nome, h('small', {}, 'Cambia o salta')), h('span', {}, c.budget ? chf(c.budget) : '')),
         button('Pagata', () => act.payFixed(c, due), { class: 'chip', 'aria-label': `Pagata ${c.nome}` })))) : null,
     // Dentro una categoria il nome si sa già: al suo posto il giorno, scritto una volta sola, e la nota.
     one ? h('div', { class: 'plainlist' }, [...rows].sort((a, b) => (a.data === b.data ? (a.modificato < b.modificato ? 1 : -1) : a.data < b.data ? 1 : -1)).map((m, i, list) => { const same = list[i - 1]?.data === m.data; return h('button', { type: 'button', class: `move${same ? ' same' : ''}`, 'aria-label': `${dayLabel(m.data, now)}, ${m.commento ? `${m.commento}, ` : ''}${money(m.importo)} franchi`, onclick: () => act.edit(m) },
-      h('span', { class: 'when' }, same ? '' : dayLabel(m.data, now)), h('span', { class: 'dim' }, m.commento), h('span', {}, money(m.importo))); }), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
+      h('span', { class: 'when' }, same ? '' : dayLabel(m.data, now)), h('span', { class: 'dim' }, m.commento), h('span', {}, chf(m.importo))); }), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
     : h('div', {}, days.map((d) => {
       const list = rows.filter((m) => m.data === d).sort((a, b) => (a.modificato < b.modificato ? 1 : -1)), day = totals(list), spent = sum([day.spent, day.fixed]);
-      return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? money(spent) : '')),
+      return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? chf(spent) : '')),
         list.map((m) => h('button', { type: 'button', class: 'move', onclick: () => act.edit(m) }, badge(m.categoria), h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
-          h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? (m.tipo === 'entrata' ? '+' : '') + money(m.importo) : 'Saltata')))];
+          h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? [m.tipo === 'entrata' ? '+' : '', chf(m.importo)].flat() : 'Saltata')))];
     }).flat(2), rows.length || due ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
   ];
 }
@@ -104,7 +105,7 @@ export function storico(S, ui, act) {
     h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), h('div', { class: 'big long' }, money(sum(list.map((p) => p.saved)))),
       h('span', { class: 'small dim' }, `Entrate ${money(sum(list.map((p) => p.income)))}, uscite ${money(sum(list.map((p) => p.spent + p.fixed)))}`)),
     h('div', { class: 'months' }, list.map((p) => h('div', {}, h('button', { type: 'button', class: 'cat', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
-      h('span', { class: 'row' }, h('span', {}, periodName(p.key)), h('b', {}, money(p.saved))),
+      h('span', { class: 'row' }, h('span', {}, periodName(p.key)), h('b', {}, chf(p.saved))),
       ui.open === p.key ? h('span', { class: 'row small dim', style: { minHeight: '32px' } }, h('span', {}, `Entrate ${money(p.income)}`), h('span', {}, `Uscite ${money(sum([p.spent, p.fixed]))}`)) : null, bar(p.saved / top)), ui.open === p.key && p.spent ? spendChart(S.chart(p.key)) : null))),
   ];
 }
@@ -126,12 +127,12 @@ function importBox(plan, act) {
 
 export function budget(S, ui, act, categories) {
   const group = (tipo, name, note) => {
-    const list = categories.filter((c) => c.tipo === tipo);
+    const list = [...categories, ui.draft].filter((c) => c?.tipo === tipo);
     return h('section', { class: 'section' }, h('div', { class: 'row' }, h('h2', {}, name), h('span', { class: 'small dim' }, `${money(sum(list.map((c) => c.budget)))} CHF al mese`)),
       list.map((c) => h('div', { class: 'line' },
-        h('input', { type: 'text', 'data-key': `${c.id}-nome`, value: c.nome, maxlength: '40', autocomplete: 'off', 'aria-label': 'Nome', onchange: (e) => act.rename(c, e.target.value) }),
-        h('input', { class: 'amount', type: 'text', inputmode: 'decimal', 'data-key': `${c.id}-budget`, value: c.budget ? (Number.isInteger(c.budget) ? String(c.budget) : c.budget.toFixed(2)) : '', placeholder: '0', autocomplete: 'off', 'aria-label': `Importo di ${c.nome}`, onfocus: (e) => e.target.select(), onchange: (e) => act.amount(c, e.target.value) }),
-        button('×', () => act.removeCategory(c), { 'aria-label': `Elimina ${c.nome}` }))),
+        h('input', { type: 'text', 'data-key': `${c.id}-nome`, value: c.nome, maxlength: '40', placeholder: 'Nome', autocomplete: 'off', 'aria-label': 'Nome', onchange: (e) => act.rename(c, e.target.value) }),
+        h('input', { class: 'amount', type: 'text', inputmode: 'decimal', 'data-key': `${c.id}-budget`, value: c.budget ? (Number.isInteger(c.budget) ? String(c.budget) : c.budget.toFixed(2)) : '', placeholder: '0', autocomplete: 'off', 'aria-label': `Importo di ${c.nome || 'nuova voce'}`, onfocus: (e) => e.target.select(), onchange: (e) => act.amount(c, e.target.value) }),
+        button('×', () => act.removeCategory(c), { 'aria-label': `Elimina ${c.nome || 'nuova voce'}` }))),
       button('Aggiungi', () => act.addCategory(tipo), { class: 'plain dim' }), note ? h('p', { class: 'small dim' }, note) : null);
   };
   return [

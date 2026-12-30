@@ -71,7 +71,7 @@ try {
     await phone.waitForTimeout(100);
     const name = phone.locator('input[value="Cibo fuori"]'); await name.fill('Ristoranti'); await name.press('Enter'); await phone.waitForTimeout(100);
     await phone.getByRole('button', { name: 'Aggiungi', exact: true }).nth(1).click(); await phone.waitForTimeout(100);
-    eq(await phone.evaluate(() => document.activeElement.value), 'Nuova', 'il cursore è pronto sul nome');
+    eq(await phone.evaluate(() => document.activeElement.placeholder), 'Nome', 'il cursore è pronto sul nome'); assert.ok(!g.tab(102).some((r) => r[0] === '' || r[0] === 'Nuova'), 'senza nome non si salva');
     await phone.keyboard.type('Affitto'); await phone.keyboard.press('Tab'); await phone.waitForTimeout(100);
     eq(await phone.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Importo di Affitto', 'il cursore passa al campo dopo');
     await phone.keyboard.type('1400'); await phone.keyboard.press('Enter'); await phone.waitForTimeout(100);
@@ -141,9 +141,9 @@ try {
     const list = phone.locator('.plainlist .move'), n = rows(g).filter((r) => r[2] === 'Salute').length; await list.first().waitFor(); eq(await list.count(), n);
     assert.ok(!/Salute/.test(await phone.locator('.plainlist').innerText())); eq((await phone.locator('.plainlist').innerText()).match(/Oggi/g).length, 1, 'il giorno una volta sola');
     await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
-    const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(5000);
-    const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme');
-    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 330, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); await m.mouse.up();
+    const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(600);
+    const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme'); await m.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { gamma: 30, beta: 80 }))); await m.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await m.waitForTimeout(300); eq(await at(), still, 'ferme anche quando inclini o tocchi'); await m.locator('.orb[aria-pressed=true]').click(); await m.waitForTimeout(100);
+    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 330, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
     eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
   });
   await test('andamento e storico', async () => {
@@ -178,7 +178,7 @@ try {
     await f(phone).getByRole('button', { name: '5', exact: true }).click(); await f(phone).getByRole('button', { name: 'Conferma' }).click(); await phone.idle();
     await phone.getByRole('button', { name: 'Pagata Palestra' }).click(); await f(phone).getByRole('button', { name: 'Salta' }).click(); await phone.idle(); await phone.has('Saltata · Palestra');
     eq(fixed(), [['Affitto', 1400], ['Telefono', 505], ['Palestra', 0]]);
-    assert.ok(!(await phone.locator('.due').count())); await phone.has('più 1’905 di fisse'); await phone.shot('16-fisse-fatte');
+    assert.ok(!(await phone.locator('.due').count())); await phone.has('più 1’905 CHF di fisse'); await phone.shot('16-fisse-fatte');
     await phone.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await phone.waitForTimeout(50); await phone.idle(); await phone.getByRole('button', { name: 'Pagata Palestra' }).waitFor();
     await phone.getByRole('button', { name: /^Telefono/ }).click(); await f(phone).getByRole('button', { name: 'Elimina' }).click(); await phone.idle();
     await phone.getByRole('button', { name: 'Pagata Telefono' }).click(); await phone.idle(); eq(fixed(), [['Affitto', 1400], ['Telefono', 50]]);

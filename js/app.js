@@ -13,7 +13,7 @@ import { h, button } from './dom.js';
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia('(min-width: 960px)');
 const orbs = createOrbs({ onTap: (name) => act.select(name) }), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false };
+const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false, draft: null };
 const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget' };
 const TABS = [['', 'Mese'], ['movimenti', 'Movimenti'], ['andamento', 'Andamento'], ['storico', 'Storico', 'wide'], ['budget', 'Budget', 'wide']];
 
@@ -40,6 +40,14 @@ function change(table, rows, text) {
   return true;
 }
 
+// Le prime versioni creavano una categoria "Nuova" appena toccavi Aggiungi: quelle rimaste vuote si tolgono da sole.
+function tidy() {
+  const used = new Set(store.alive('movimenti').map((m) => m.categoria));
+  const left = store.alive('categorie').filter((c) => /^Nuova( \d+)?$/.test(c.nome) && !c.budget && !used.has(c.nome) && c.modificato < '2027-01-03');
+  if (left.length) store.put('categorie', left.map((c) => ({ ...c, eliminato: true })));
+  return left.length;
+}
+
 // --- Invio al foglio. Dentro un tocco può aprire la finestra di Google; altrimenti parte solo se l'accesso è ancora valido.
 async function send({ loud = false, tap = true } = {}) {
   if (!navigator.onLine) { if (loud) toast('Sei senza rete. I dati sono al sicuro qui e partiranno dopo.'); return; }
@@ -47,7 +55,8 @@ async function send({ loud = false, tap = true } = {}) {
   const first = !linked();
   ui.busy = true; schedule();
   try {
-    const { unreadable } = await sync();
+    let { unreadable } = await sync();
+    if (tidy()) ({ unreadable } = await sync());
     if (unreadable && (loud || unreadable !== ui.unreadable)) toast(unreadable === 1 ? 'Una riga del foglio ha data o importo non validi: non è contata.' : `${unreadable} righe del foglio hanno data o importo non validi: non sono contate.`);
     else if (loud && !first) toast('Tutto aggiornato.');
     ui.unreadable = unreadable;
@@ -76,7 +85,7 @@ const entry = createEntry($('entry'), {
     send();                       // prima di chiudere: il tocco deve essere ancora valido per Google
     closeEntry();
     navigator.vibrate?.([10, 40, 18]);
-    if (m.tipo === 'uscita') setTimeout(() => orbs.bump(m.categoria), 60);
+    if (m.tipo === 'uscita') setTimeout(() => orbs.flash(m.categoria), 60);
   },
   onDelete(id) {
     const m = store.state.movimenti[id];
@@ -115,19 +124,20 @@ const act = {
     const nome = raw.trim(), taken = store.alive('categorie').some((o) => o.id !== c.id && o.nome.toLowerCase() === nome.toLowerCase());
     if (!nome || nome === c.nome || taken) { if (taken) toast(`"${nome}" esiste già.`); return schedule(true); }
     const kind = c.tipo === 'fissa' ? 'fissa' : 'uscita', moved = store.alive('movimenti').filter((m) => m.tipo === kind && m.categoria === c.nome).map((m) => ({ ...m, categoria: nome }));
-    if (change('categorie', { ...store.state.categorie[c.id], nome })) { if (moved.length) change('movimenti', moved); send({ tap: false }); }
+    if (c.id === ui.draft?.id) ui.draft = null;
+    if (change('categorie', { ...(store.state.categorie[c.id] ?? c), nome })) { if (moved.length) change('movimenti', moved); send({ tap: false }); }
   },
   amount(c, raw) {
     const budget = raw.trim() ? parseAmount(raw) : 0;
     if (!(budget >= 0)) { toast('Scrivi un importo, per esempio 300.'); return schedule(true); }
+    if (c.id === ui.draft?.id) { ui.draft = { ...c, budget }; return schedule(); }
     if (change('categorie', { ...store.state.categorie[c.id], budget })) send({ tap: false });
   },
   addCategory(tipo) {
-    const used = store.alive('categorie').map((c) => c.nome.toLowerCase()), id = crypto.randomUUID();
-    let nome = 'Nuova'; for (let i = 2; used.includes(nome.toLowerCase()); i++) nome = `Nuova ${i}`;
-    if (change('categorie', { id, nome, tipo, budget: 0 })) focusKey = `${id}-nome`;
+    ui.draft = { id: crypto.randomUUID(), nome: '', tipo, budget: 0 }; // si salva solo quando ha un nome
+    focusKey = `${ui.draft.id}-nome`; schedule();
   },
-  removeCategory(c) { change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
+  removeCategory(c) { if (c.id === ui.draft?.id) { ui.draft = null; return schedule(); } change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
   // Import: prima si legge il file e si mostra cosa succede, poi si conferma.
   async readImport(file) {
     try { ui.plan = planImport(readFile(await file.text()), store.state); } catch (e) { ui.plan = null; toast(e.message); }
@@ -182,7 +192,7 @@ function draw() {
   const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
   const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
   const changed = next !== screen; screen = next;
-  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; }
+  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
   const categories = inOrder(store.alive('categorie'));
@@ -228,6 +238,7 @@ addEventListener('online', () => { loadGoogle().catch(() => {}); send({ tap: fal
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); schedule(); send({ tap: false }); } });
 store.onChange(() => schedule());
 
+if (linked()) tidy();
 if (route() === 'nuova') history.replaceState(null, '', '#');
 draw();
 document.fonts?.ready.then(() => schedule());
