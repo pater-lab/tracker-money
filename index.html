@@ -3,24 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Solo il nostro codice e i servizi Google necessari possono girare o ricevere dati. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://sheets.googleapis.com https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#111111">
 <title>Tracker spese</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<style>
-  body { margin:0; min-height:100dvh; display:grid; place-content:center; text-align:center;
-         background:#111; color:#fff; font-family:system-ui,sans-serif; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <h1>Funziona ✓</h1>
-    <p id="mode"></p>
+    <h1>Prova collegamento</h1>
+    <p id="status" role="status">Avvio…</p>
+    <button id="login" hidden>Accedi con Google</button>
+    <button id="save" hidden>Salva una spesa di prova</button>
+    <a id="open" hidden target="_blank" rel="noopener noreferrer">Apri il foglio</a>
   </main>
-  <script>
-    const installed = matchMedia('(display-mode: standalone)').matches;
-    document.getElementById('mode').textContent = installed ? 'Aperta come app' : 'Aperta nel browser';
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  </script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
