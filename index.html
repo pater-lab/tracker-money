@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Tracker spese</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  body { margin:0; min-height:100dvh; display:grid; place-content:center; text-align:center;
+         background:#111; color:#fff; font-family:system-ui,sans-serif; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Funziona ✓</h1>
+    <p id="mode"></p>
+  </main>
+  <script>
+    const installed = matchMedia('(display-mode: standalone)').matches;
+    document.getElementById('mode').textContent = installed ? 'Aperta come app' : 'Aperta nel browser';
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
