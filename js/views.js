@@ -90,7 +90,8 @@ export function andamento(S, ui, act) {
     title('Andamento', button('Storico', () => act.go('storico'), { class: 'text' })),
     !S.income ? lead('Registra lo stipendio', 'per vedere quanto metti da parte.', act.addSalary)
       : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `Messi da parte in ${periodName(S.current).toLowerCase()}, finora`), big(S.saved),
-        h('p', { class: 'small dim' }, `Già tolte spese e fisse${waiting ? ', anche da confermare' : ''}`)),
+        h('p', { class: 'small dim' }, `Già tolte spese e fisse${waiting ? ', anche da confermare' : ''}`),
+        S.projection === null ? null : h('p', { class: 'small guess' }, S.projection < 0 ? `Di questo passo, a fine mese sei sotto di ${money(-S.projection)} CHF` : `Di questo passo, a fine mese saranno ${money(S.projection)} CHF`)),
     h('button', { type: 'button', class: 'move total', onclick: () => act.go('storico') }, h('span', {}, `Totale ${year}`, h('small', {}, saved.months.length > 1 ? `${saved.months.length} mesi sommati` : `Per ora solo ${periodName(S.current).toLowerCase()}`)), h('span', { class: 'value' }, chf(saved.total)), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')),
     h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
     h('section', { class: 'split' }, h('div', { class: 'row' }, h('h2', {}, 'Dove vanno le entrate'), h('span', { class: 'small dim' }, `${money(S.income)} CHF`)), h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),

@@ -162,7 +162,7 @@ try {
     const save = await phone.locator('#entry .actions').boundingBox(); assert.ok(save.y + save.height <= 480, 'Salva resta in vista'); await phone.shot('19-tastiera'); await phone.setViewportSize(PHONE); await phone.locator('#entry').getByRole('button', { name: 'Chiudi' }).click();
   });
   await test('andamento e storico', async () => {
-    await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio, finora'); assert.ok(!/Di questo passo|prevision/i.test(await phone.locator('#view').innerText())); await phone.has('Spese giorno per giorno');
+    await phone.tab('Andamento'); await phone.has('Messi da parte in gennaio, finora'); assert.match(await phone.locator('.guess').innerText(), /^Di questo passo, a fine mese saranno [\d’]+ CHF$/); await phone.has('Spese giorno per giorno');
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); await day.focus(); await phone.keyboard.press('Home'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
     const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');

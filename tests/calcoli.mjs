@@ -33,7 +33,7 @@ const rows = [pay('2026-12-16'), out('2026-12-17', 120), out('2026-12-23', 210, 
 let s = c.summarize(rows, cats, '2026-12-30');
 eq([s.start, s.next, s.elapsed, s.length, s.daysLeft], ['2026-12-16', '2027-01-25', 15, 40, 26]);
 eq([s.budget, s.spent, s.left, s.daily, s.income, s.fixed, s.saved], [2030, 845, 1185, 45.57, 5000, 1400, 2755]);
-eq(s.planned, 1570);
+eq([s.planned, s.projection], [1570, 1347]);
 eq(s.cats.map((x) => x.left), [180, 190, 815]);
 eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
 eq(s.byPeriod.get(s.current).length, 4);
@@ -72,7 +72,7 @@ for (const extra of [[], [fix('2026-12-28', 1450.5)]]) {
 }
 s = c.summarize([...rows, pay('2027-01-25', 4000), out('2027-01-26', 100)], cats, '2027-02-10');
 eq([s.pace('Spesa'), s.usual('Spesa'), s.usual('Auto')], [Math.round(100 / 17 * 31), 120, 210]);
-s = c.summarize([pay('2026-12-29')], cats, '2026-12-30'); eq([s.pace('Spesa'), s.usual('Spesa')], [null, null], 'nei primi giorni nessun ritmo');
+s = c.summarize([pay('2026-12-29')], cats, '2026-12-30'); eq([s.pace('Spesa'), s.usual('Spesa'), s.projection], [null, null, null], 'nei primi giorni nessun ritmo');
 eq(c.summarize([out('2026-12-30', 5)], cats, '2026-12-30').months, [], 'senza stipendio il mese non entra nel totale');
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');

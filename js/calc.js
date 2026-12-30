@@ -135,6 +135,8 @@ export function summarize(movements, categories, now) {
 
   const early = elapsed < 7;                              // nei primi giorni il ritmo non dice nulla
   const planned = sum([t.income, -fixed, -budget]);       // quanto resta se rispetti il budget
+  // Quanto resterà a fine mese spendendo come finora: solo un'indicazione, non entra nei totali.
+  const projection = early || daysLeft < 1 || !t.income ? null : Math.round(sum([t.income, -fixed, -(t.spent / elapsed) * length]));
 
   const closed = [...byPeriod.keys()].filter((k) => k < current).sort((a, b) => a - b)
     // Le fisse del mese appena chiuso ancora da confermare restano contate: così la cifra non salta quando il mese cambia.
@@ -149,7 +151,7 @@ export function summarize(movements, categories, now) {
   };
 
   return { chart, periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
-    daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, planned, closed, months,
+    daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, planned, projection, closed, months,
     // Per scegliere un budget: dove arriva la categoria di questo passo, e la media dei mesi chiusi.
     pace: (n) => (early ? null : Math.round((by.get(n) ?? 0) / elapsed * length)),
     usual: (n) => { const past = closed.filter((p) => p.income).slice(-6); return past.length ? Math.round(sum(past.map((p) => spentBy(byPeriod.get(p.key)).get(n) ?? 0)) / past.length) : null; } };

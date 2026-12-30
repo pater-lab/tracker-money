@@ -140,6 +140,7 @@ body::before { content: ''; position: fixed; z-index: -1; inset: 0; background: 
 .year .now { background: #86D8FF; border-radius: 4px 4px 0 0; } /* mese in corso: cambia ancora */
 .year .col[aria-pressed=true] { color: var(--ink); }
 .total .value { flex: none !important; }
+.guess { color: var(--sky); margin-top: 4px; }
 .hero .split { margin-bottom: 0; }
 .total { border-bottom: 1px solid var(--line); min-height: 72px; margin-bottom: 20px; }
 .parts-list { padding: 0 0 16px; }
