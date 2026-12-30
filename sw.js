@@ -1,7 +1,7 @@
 // Tiene una copia dell'app sul dispositivo: si apre subito, anche senza rete.
 // VERSION cambia a ogni pubblicazione (node tools/versione.mjs): così arriva l'aggiornamento. I dati non passano da qui.
-const VERSION = 'spese-d4f7c234bd';
-const FILES = ["./","style.css","manifest.webmanifest","icon-192.png","icon-512.png","fonts/big-shoulders.woff2","fonts/instrument-sans.woff2","js/app.js","js/auth.js","js/calc.js","js/chart.js","js/config.js","js/dom.js","js/entry.js","js/icons.js","js/import.js","js/orbs.js","js/sheet.js","js/store.js","js/sync.js","js/views.js"];
+const VERSION = 'spese-8d85ecc6c5';
+const FILES = ["./","style.css","manifest.webmanifest","icon-192.png","icon-512.png","fonts/instrument-sans.woff2","js/app.js","js/auth.js","js/calc.js","js/chart.js","js/config.js","js/dom.js","js/entry.js","js/icons.js","js/import.js","js/orbs.js","js/sheet.js","js/store.js","js/sync.js","js/views.js"];
 
 const OLD = ['spese-0e2b12ced5', 'spese-97a84b4faa'];
 

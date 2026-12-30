@@ -36,7 +36,7 @@ export function mese(S, ui, act) {
     ui.orbs,
     sel ? lead(sel.moves === 1 ? 'Vedi il movimento' : sel.moves ? `Vedi i ${sel.moves} movimenti` : 'Ancora nessuna spesa', sel.moves ? `di ${sel.name}.` : `in ${sel.name}.`, sel.moves ? () => act.showCategory(sel.name) : null)
       : !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
-      : !hasBudget ? lead('Imposta il budget', 'per sapere quanto puoi spendere al giorno.', () => act.go('budget'))
+      : !hasBudget ? lead('Imposta il budget', 'per sapere quanto puoi spendere.', () => act.go('budget'))
         : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
           : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
     S.due.length ? h('div', {}, S.due.map((d) => h('button', { type: 'button', class: 'move small', onclick: () => act.showDue(d.key) },

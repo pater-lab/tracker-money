@@ -229,7 +229,7 @@ try {
     const g3 = fakeGoogle(), p = await device(g3, { sw: 'allow' }); all.push(p); await p.login();
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(300);
     await p.context().setOffline(true); await p.reload(); await p.locator('.big').waitFor();
-    eq(await p.evaluate(() => document.fonts.check('17px "Instrument Sans"') && document.fonts.check('80px "Big Shoulders"')), true);
+    eq(await p.evaluate(() => document.fonts.check('17px "Instrument Sans"')), true);
     await p.add('9', 'Spesa'); await p.has('Invia 1');
   });
   await test('import da file: anteprima, niente doppioni, si può annullare', async () => {
