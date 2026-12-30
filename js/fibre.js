@@ -13,11 +13,11 @@ const THREADS = (() => {
 })();
 const tint = (f) => mix(COOL, ICE, clamp(f.g + 0.5 + (f.b - 0.5) * 0.5));
 
-function prepare(canvas) {
+function prepare(canvas, still = false) {
   const w = canvas.clientWidth, h = canvas.clientHeight, q = Math.min(2, devicePixelRatio || 1);
   if (!w || !h) return null;
   if (canvas.width !== Math.round(w * q) || canvas.height !== Math.round(h * q)) { canvas.width = Math.round(w * q); canvas.height = Math.round(h * q); }
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d', { willReadFrequently: still }); // still: senza scheda grafica, che su linee fitte lascia segni verticali
   g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
   g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
   return { g, w, h, q };
@@ -90,17 +90,26 @@ export function createBeam(canvas) {
   return { play, refresh };
 }
 
-// Le entrate che si dividono in fisse, spese e resto. Immagine ferma.
+// Le entrate che si dividono in fisse, spese e resto: gli stessi fili della schermata Mese. Immagine ferma.
 export function drawFlow(canvas, parts) {
-  const c = prepare(canvas); if (!c) return;
-  const { g, w, h } = c, total = parts.reduce((a, b) => a + b, 0) || 1, ends = [36, 108, 180], colors = [GREY, HOT, ICE];
+  const c = prepare(canvas, true); if (!c) return;
+  const { g, w, h } = c, total = parts.reduce((a, b) => a + b, 0) || 1, ends = [36, 108, 180], colors = [GREY, ICE, COOL], glow = [0.2, 0.34, 0.34];
+  const count = Math.round(Math.min(150, 84 + w / 14)), half = 28, waist = w * 0.3;
   let drawn = 0;
   parts.forEach((part, i) => {
-    const k = part > 0 ? Math.max(2, Math.round(part / total * 130)) : 0;
-    g.strokeStyle = rgb(colors[i], 0.55); g.lineWidth = 1;
+    const k = part > 0 ? Math.max(3, Math.round(part / total * count)) : 0, spread = Math.min(58, 10 + k * 0.8);
     for (let j = 0; j < k; j++, drawn++) {
-      const y0 = h / 2 + (drawn / 130 - 0.5) * 96, y2 = ends[i] + (j / (k - 1) - 0.5) * Math.min(56, k * 1.1);
-      g.beginPath(); g.moveTo(0, y0); g.bezierCurveTo(w * 0.36, y0, w * 0.36, y2, w, y2); g.stroke();
+      const f = THREADS[(drawn * 7) % THREADS.length], at = drawn / count - 0.5;
+      const y0 = h / 2 + at * 116 + (f.a - 0.5) * 30, y1 = h / 2 + at * 26 + (f.b - 0.5) * 7, y2 = ends[i] + ((j + 0.5) / k - 0.5) * spread + (f.c - 0.5) * 5;
+      const points = [], curve = (...p) => { for (let n = 0; n <= half; n++) { const u = n / half, v = 1 - u; points.push([0, 1].map((q) => v * v * v * p[0][q] + 3 * v * v * u * p[1][q] + 3 * v * u * u * p[2][q] + u * u * u * p[3][q])); } };
+      const x1 = waist + (f.a - 0.5) * 24;
+      curve([-20, y0], [waist * 0.4, y0], [waist * 0.6, y1], [x1, y1]); points.pop();
+      curve([x1, y1], [x1 + w * 0.2, y1], [w * 0.62, y2], [w, y2]);
+      const color = mix(colors[i], ICE, f.b * 0.35);
+      // Verso il testo i fili sfumano, invece di finire tagliati.
+      const fade = (a) => { const s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, rgb(color, a)); s.addColorStop(0.86, rgb(color, a)); s.addColorStop(1, rgb(color, 0)); return s; };
+      g.strokeStyle = fade(glow[i]); g.lineWidth = 0.9; trace(g, points);
+      if (f.lit && f.c > 0.35) { const from = Math.floor(f.c * 1.3 % 1 * (points.length - 8)); g.strokeStyle = rgb(mix(color, WHITE, 0.55), i ? 0.85 : 0.5); g.lineWidth = 1.2; trace(g, points.slice(from, from + 5)); }
     }
   });
 }

@@ -4,11 +4,11 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 17px/1.35 'Host Grotesk', system-ui, sans-serif; font-variant-numeric: tabular-nums; overscroll-behavior-y: none; }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 17px/1.35 'Host Grotesk', system-ui, sans-serif; font-variant-numeric: tabular-nums; overscroll-behavior-y: none; user-select: none; -webkit-user-select: none; caret-color: transparent; }
 h1, h2 { margin: 0; font-size: 17px; font-weight: 500; }
 p { margin: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-input { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; min-width: 0; border-radius: 0; }
+input { user-select: text; -webkit-user-select: text; caret-color: var(--ink); font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; min-width: 0; border-radius: 0; }
 input::placeholder { color: var(--dim); opacity: 1; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 canvas { display: block; }

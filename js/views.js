@@ -107,12 +107,12 @@ function importBox(plan, act) {
   const added = plan.categorie.filter((c) => !c.eliminato).length;
   const text = [count('uscita', 'spesa', 'spese'), count('entrata', 'entrata', 'entrate'), count('fissa', 'fissa', 'fisse'), added ? `${added} categorie nuove o completate` : null].filter(Boolean).join(', ');
   const spent = totals(plan.movimenti).spent;
-  return h('div', { class: 'plan' }, h('p', {}, text ? `Da importare: ${text}.` : plan.salary ? 'Da aggiornare: lo stipendio.' : 'Niente di nuovo da importare.'),
+  return h('div', { class: 'plan' }, h('p', {}, text ? `Da importare: ${text}.` : plan.salary ? 'Da aggiornare: lo stipendio.' : plan.removed ? 'Movimenti già tutti presenti.' : 'Niente di nuovo da importare.'),
     spent ? h('p', { class: 'small dim' }, `Le spese fanno ${money(spent)} CHF in tutto.`) : null,
     plan.salary ? h('p', { class: 'small dim' }, `Lo stipendio già registrato (${longDate(plan.salary.data)}, ${money(plan.salary.importo)} CHF) prende data e importo del file.`) : null,
     plan.skipped ? h('p', { class: 'small dim' }, `Già presenti, non ripetuti: ${plan.skipped}.`) : null,
     plan.removed ? h('p', { class: 'small dim' }, `Categorie di partenza mai usate, tolte: ${plan.removed}.`) : null,
-    h('div', { class: 'row' }, button('Annulla', act.cancelImport, { class: 'ghost' }), text || plan.salary ? button('Importa', act.doImport, { class: 'main' }) : null));
+    h('div', { class: 'row' }, button('Annulla', act.cancelImport, { class: 'ghost' }), plan.movimenti.length || plan.categorie.length ? button('Importa', act.doImport, { class: 'main' }) : null));
 }
 
 export function budget(S, ui, act, categories) {
