@@ -1,16 +1,17 @@
 // Le sfere delle categorie: più grande = più speso. Stanno ferme: si muovono solo se le trascini con il dito,
 // spingono le vicine e restano dove le lasci.
-import { h, button } from './dom.js';
+import { h, button, wide } from './dom.js';
 import { icon, look } from './icons.js';
 
 const GAP = 13, STEP = 1 / 60;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // Raggi: l'area segue la spesa e tutte insieme occupano circa metà dello spazio.
-export function radii(values, w, h) {
+export function radii(values, w, h, main = false) {
   const min = clamp(Math.min(w, h) * 0.085, 26, 30), max = Math.min(w * 0.3, h * 0.36), room = w * h * (w > h * 2 ? 0.3 : 0.47);
   if (!values.some((v) => v > 0)) return values.map(() => min * 1.2);
-  const size = (k) => values.map((v) => clamp(Math.sqrt(Math.max(0, v)) * k, min, max));
+  // Con main la prima sfera tiene il riassunto: mai più piccola del suo testo.
+  const size = (k) => values.map((v, i) => (main && !i ? clamp(Math.sqrt(v) * k, 84, Math.max(84, Math.min(w * 0.32, h * 0.34))) : clamp(Math.sqrt(Math.max(0, v)) * k, min, max)));
   let lo = 0, hi = 100;
   for (let i = 0; i < 30; i++) { const k = (lo + hi) / 2; if (size(k).reduce((t, r) => t + Math.PI * (r + GAP / 2) ** 2, 0) > room) hi = k; else lo = k; }
   return size(lo);
@@ -46,12 +47,12 @@ export function createOrbs({ onTap = () => {} } = {}) {
   const held = (o) => drag?.o === o && o.moved; // quella sotto il dito: nessuna la sposta
   // Un passo di 1/60 di secondo. pull: quanto le sfere tendono al centro (solo mentre si dispongono, mai mentre giochi).
   function step(pull) {
-    const list = [...orbs.values()], flat = clamp(H / W, 0.25, 1), keep = Math.exp(-(pull ? 5 : 9) * STEP);
+    const list = [...orbs.values()], tall = list.some((o) => o.main) && H > W * 0.9, flat = clamp(H / W, 0.25, 1), keep = Math.exp(-(pull ? 5 : 9) * STEP);
     for (const o of list) {
       const vx = (o.x - o.px) * keep, vy = (o.y - o.py) * keep;
       o.px = o.x; o.py = o.y;
       if (held(o)) { o.x = drag.tx; o.y = drag.ty; }
-      else { o.x += vx + (W / 2 - o.x) * 32 * flat * pull * STEP * STEP; o.y += vy + (H / 2 - o.y) * 36 * pull * STEP * STEP; }
+      else { o.x += vx + (W / 2 - o.x) * (tall ? 40 : 32 * flat) * pull * STEP * STEP; o.y += vy + (H / 2 - o.y) * (tall ? 9 : 36) * pull * STEP * STEP; }
     }
     for (let n = 0; n < 5; n++) {
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
@@ -60,7 +61,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
         const ma = held(a) ? 1e9 : a.r * a.r, mb = held(b) ? 1e9 : b.r * b.r, k = over * 0.6 / d / (ma + mb);
         a.x -= dx * k * mb; a.y -= dy * k * mb; b.x += dx * k * ma; b.y += dy * k * ma;
       }
-      for (const o of list) { o.x = clamp(o.x, o.r + 4, W - o.r - 4); o.y = clamp(o.y, o.r + 4, H - o.r - 4); }
+      for (const o of list) { o.x = clamp(o.x, o.r + 7, W - o.r - 7); o.y = clamp(o.y, o.r + 7, H - o.r - 7); }
     }
     return Math.max(0, ...list.map((o) => Math.hypot(o.x - o.px, o.y - o.py)));
   }
@@ -81,17 +82,17 @@ export function createOrbs({ onTap = () => {} } = {}) {
 
   // Trova il posto a tutte prima di mostrarle: sullo schermo non si vede nessun movimento.
   function arrange(again) {
-    const list = [...orbs.values()], sizes = radii(list.map((o) => o.value), W, H);
+    const list = [...orbs.values()].sort((a, b) => Boolean(b.main) - Boolean(a.main)), sizes = radii(list.map((o) => o.value), W, H, list[0]?.main);
     list.forEach((o, i) => {
       o.r = sizes[i];
-      if (again || !o.placed) { o.placed = true; const a = o.i * 2.4; o.x = W / 2 + Math.cos(a) * W * 0.3; o.y = H / 2 + Math.sin(a) * H * 0.35; }
+      if (again || !o.placed) { o.placed = true; const a = o.i * 2.4; o.x = W / 2 + (o.main ? 0 : Math.cos(a) * W * 0.3); o.y = H / 2 + (o.main ? 0 : Math.sin(a) * H * 0.35); }
       o.px = o.x; o.py = o.y;
       o.b.style.width = o.b.style.height = `${o.r * 2}px`;
       o.b.style.setProperty('--fs', `${fontFor(o.text, o.r).toFixed(1)}px`);
-      o.b.className = `orb${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}${o === lead ? ' lead' : ''}`;
+      o.b.className = `orb${o.main ? ' rest' : ''}${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}${o === lead ? ' lead' : ''}`;
     });
     // I colori dell'icona seguono la classifica: bianca chi pesa di più, poi celeste, poi azzurra; le altre blu.
-    list.filter((o) => o.value > 0).sort((a, b) => b.value - a.value).slice(0, 3).forEach((o, i) => o.b.classList.add(`top${i + 1}`));
+    list.filter((o) => o.value > 0 && !o.main).sort((a, b) => b.value - a.value).slice(0, 3).forEach((o, i) => o.b.classList.add(`top${i + 1}`));
     for (let i = 0; i < 400; i++) step(played ? 0 : 1);
     for (const o of list) { o.px = o.x; o.py = o.y; }
     paint();
@@ -119,9 +120,11 @@ export function createOrbs({ onTap = () => {} } = {}) {
         const o = orbs.get(item.name) ?? make(item.name, i), key = JSON.stringify(item);
         orbs.set(item.name, o);
         if (o.key !== key) {
-          o.key = key; o.value = item.value; o.text = item.text; changed = true;
-          o.b.replaceChildren(h('i', { class: 'badge', style: { '--c': look(item.name).color } }, icon(item.name)), ...(item.text ? [h('span', { class: 'name' }, item.name), item.value ? h('b', {}, item.text, h('i', { class: 'cur' }, 'CHF')) : ''] : []));
-          o.b.setAttribute('aria-label', item.text ? `${item.name}, ${item.text} franchi` : item.name);
+          changed ||= o.value !== item.value || !item.main; o.main = item.main;
+          o.key = key; o.value = item.value; o.text = item.text;
+          if (item.main) o.b.replaceChildren(h('span', {}, item.top), h('b', { style: { '--w': wide(item.text) } }, item.text, h('i', { class: 'cur' }, 'CHF')), h('small', {}, item.under));
+          else o.b.replaceChildren(h('i', { class: 'badge', style: { '--c': look(item.name).color } }, icon(item.name)), ...(item.text ? [h('span', { class: 'name' }, item.name), item.value ? h('b', {}, item.text, h('i', { class: 'cur' }, 'CHF')) : ''] : []));
+          o.b.setAttribute('aria-label', item.main ? `${item.top}, ${item.text} franchi` : item.text ? `${item.name}, ${item.text} franchi` : item.name);
           o.b.toggleAttribute('data-ring', item.ratio !== null && item.ratio !== undefined);
           o.b.style.setProperty('--p', `${clamp(item.ratio ?? 0, 0, 1) * 100}%`);
           o.b.toggleAttribute('data-over', (item.ratio ?? 0) > 1);

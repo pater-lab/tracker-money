@@ -2,6 +2,7 @@
 import { h, button, wide } from './dom.js';
 import { icon, look, glyph } from './icons.js';
 import { spendChart, yearChart } from './chart.js';
+import { summary, picker } from './summary.js';
 import { money, sum, dayLabel, longDate, periodName, periodYear, savings, spentBy, today, totals } from './calc.js';
 
 const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
@@ -31,12 +32,14 @@ export function welcome(ui, act) {
 
 export function mese(S, ui, act) {
   const sel = S.cats.find((c) => c.name === ui.selected), hasBudget = S.budget > 0, now = today();
-  const recent = S.byPeriod.get(S.current).filter((m) => m.tipo === 'uscita' && (!sel || m.categoria === sel.name)).sort((a, b) => (a.data === b.data ? newest(a, b) : a.data < b.data ? 1 : -1)).slice(0, 3);
+  const recent = S.byPeriod.get(S.current).filter((m) => m.tipo === 'uscita' && (!sel || m.categoria === sel.name) && (!ui.day || m.data === ui.day)).sort((a, b) => (a.data === b.data ? newest(a, b) : a.data < b.data ? 1 : -1)).slice(0, 3);
   const [used, goal] = sel ? [sel.spent, sel.budget] : [S.spent, S.budget];
   const [top, value, under] = sel ? (sel.budget ? [sel.name, sel.left, `di ${money(sel.budget)} CHF`] : [sel.name, sel.spent, `spesi dal ${longDate(S.start)}`])
     : hasBudget ? [S.left < 0 ? 'Oltre il budget' : 'Restano', S.left, `di ${money(S.budget)} CHF`] : ['Spesi', S.spent, `dal ${longDate(S.start)}`];
+  const head = title(label(S.current), h('span', { class: 'tools phone' }, act.syncButton(), act.settingsButton()));
+  const trial = ui.look && S.budget > 0 ? summary(S, ui, act, { top, value, under, used, goal, sel, days: daysText(S) }, now) : null;
   return [
-    field(title(label(S.current), h('span', { class: 'tools phone' }, act.syncButton(), act.settingsButton())),
+    trial ? field(picker(ui, act), head, ...trial) : field(ui.look ? picker(ui, act) : null, head,
       h('div', { class: 'hero' }, h('div', { class: 'row small dim' }, h('span', {}, top), h('span', { class: 'phone' }, daysText(S))), big(value, { 'data-value': String(value) }),
         goal ? run(used / goal, used > goal) : null, h('div', { class: 'row small dim' }, goal ? h('span', {}, `${money(used)} CHF spesi`) : null, h('span', {}, under))),
       ui.orbs),
@@ -47,7 +50,7 @@ export function mese(S, ui, act) {
           : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
     S.due.length ? h('div', { class: 'card' }, S.due.map((d) => h('button', { type: 'button', class: 'move small', onclick: () => act.showDue(d.key) }, h('span', { class: 'stack', 'aria-hidden': 'true' }, d.items.slice(0, 3).map((c) => badge(c.nome))),
       h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
-    recent.length ? h('section', {}, h('div', { class: 'row' }, h('h2', { class: 'small' }, 'Ultime spese'), button('Vedi tutte', () => (sel ? act.showCategory(sel.name) : act.showAll()), { class: 'text' })),
+    recent.length ? h('section', {}, h('div', { class: 'row' }, h('h2', { class: 'small' }, ui.day ? `Spese del ${longDate(ui.day)}` : 'Ultime spese'), button('Vedi tutte', () => (sel ? act.showCategory(sel.name) : act.showAll()), { class: 'text' })),
       h('div', { class: 'card' }, recent.map((m) => [h('button', { type: 'button', class: 'move', ...opens(m, ui, act) }, badge(m.categoria), h('span', {}, m.categoria, h('small', {}, [dayLabel(m.data, now), m.commento].filter(Boolean).join(', '))), h('span', {}, chf(m.importo))), noteBox(m, ui, act)]).flat())) : null),
   ];
 }

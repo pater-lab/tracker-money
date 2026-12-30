@@ -105,3 +105,47 @@ body::before { display: none; }
   #entry .chip { background: var(--blue); color: #fff; } #entry .chip[aria-pressed=true] { background: #fff; color: var(--navy); }
   #entry .main { background: var(--blue); color: #fff; } #entry .main:disabled { background: var(--mid); color: var(--navy); } #entry .ghost { background: #fff; }
 }
+
+/* --- Riassunti da provare (js/summary.js) --- */
+.looks { display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--navy); margin-bottom: 2px; }
+.looks button { flex: 1; min-width: 0; height: 40px; border-radius: 99px; font-size: 14px; text-align: center; color: var(--dim); } .looks [aria-pressed=true] { background: #fff; color: var(--blue); font-weight: 600; }
+.field > .row.small { margin: -4px 0 4px; }
+/* 1. Insieme */
+.orbs:has(.rest) { height: clamp(380px, 56dvh, 500px); }
+.orb.rest { background: #fff; color: var(--navy); gap: 2px; } .orbs.picking .orb.rest { opacity: 1; }
+.orb.rest span { font-size: 15px; } .orb.rest small { font-size: 13px; color: #23407F; } .orb.rest b { font-size: calc(var(--d, 168px) * .8 / (var(--w) + .95)); line-height: 1.1; letter-spacing: -.025em; } .orb.rest .cur { font-size: max(.36em, 13px); letter-spacing: 0; opacity: 1; }
+.orbs:has(.rest) .orb.top1:not(.lead):not([aria-pressed=true]) { background: var(--sky); --disc: #fff; --sign: var(--blue); }
+.orbs:has(.rest) .orb:not(.rest)[aria-pressed=true] { box-shadow: 0 0 0 4px var(--blue), 0 0 0 8px #fff; }
+/* 2. Mosaico */
+.tile { border-radius: 26px; color: var(--navy); background: var(--mid); }
+.tile.rest { background: #fff; padding: 16px 20px 18px; } .tile.rest .big { --max: 68px; --room: calc(100vw - 2 * var(--pad) - 40px); line-height: 70px; } .tile .unit { color: var(--navy); }
+.mosaic { position: relative; height: clamp(290px, 40dvh, 360px); margin: 0 -3px; } .cell { position: absolute; padding: 3px; }
+.cell .tile { width: 100%; height: 100%; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; overflow: hidden; transition: opacity .3s; } .cell .tile.top { background: var(--sky); }
+.tile .badge { width: 32px; height: 32px; flex: none; margin-bottom: auto; } .tile .badge .icon { width: 19px; height: 19px; } .tile .name { font-size: 14px; line-height: 1.2; } .tile b { font-size: 19px; line-height: 1.25; font-weight: 600; white-space: nowrap; } .tile .cur { font-size: 11px; opacity: 1; }
+.tile .what { min-width: 0; max-width: 100%; display: flex; flex-direction: column; } .tile .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile.flat:not(.tiny) { flex-direction: row; align-items: center; gap: 9px; } .tile.flat:not(.tiny) .badge { margin: 0; }
+.tile.tiny { padding: 9px 7px; border-radius: 20px; } .tile.tiny .name { display: none; } .tile.tiny .badge { width: 26px; height: 26px; } .tile.tiny .badge .icon { width: 16px; height: 16px; } .tile.tiny b { font-size: 15px; letter-spacing: -.01em; } .tile.tiny .cur { font-size: 10px; }
+.mosaic.picking .tile { opacity: .4; } .mosaic.picking .tile[aria-pressed=true] { opacity: 1; background: #fff; --disc: var(--blue); --sign: #fff; }
+/* 3. Livello */
+.level { display: flex; gap: 10px; } .tank { position: relative; flex: 1; height: clamp(230px, 34dvh, 300px); border-radius: 40px; background: var(--mid); overflow: hidden; color: var(--navy); }
+.tank .full { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; transition: height .5s cubic-bezier(.2,.8,.2,1); }
+.tank .spent, .tank .left { position: absolute; left: 24px; right: 20px; } .tank .spent { top: 18px; display: flex; justify-content: space-between; align-items: baseline; } .tank .spent b { font-weight: 600; font-size: 19px; } .tank .cur { font-size: 13px; opacity: 1; } .tank .left { bottom: 16px; }
+.tank .big { --max: 68px; --room: calc(100vw - 2 * var(--pad) - 96px); line-height: 68px; } .tank .unit { color: var(--navy); }
+.scale { position: relative; width: 42px; } .scale .at { position: absolute; left: 0; font-size: 13px; line-height: 16px; transform: translateY(calc(100% - 2px)); } .scale .at.up { display: flex; flex-flow: row wrap; transform: translateY(2px); } .scale .at.up br { display: none; } .scale .at.up i { order: 1; margin: 4px 0 0; } .scale .at i { display: block; width: 42px; height: 4px; border-radius: 2px; background: #fff; margin-bottom: 4px; }
+.note-pace { font-size: 17px; line-height: 1.35; margin: 4px 0 6px; }
+.tubes { display: flex; justify-content: space-between; gap: 6px; } .tubes button { flex: 1; min-width: 0; max-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tube { position: relative; width: 100%; max-width: 40px; height: 78px; border-radius: 20px; background: var(--mid); overflow: hidden; } .tube i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sky); } .tube.over { background: var(--navy); }
+.tubes .badge { width: 32px; height: 32px; } .tubes .badge .icon { width: 18px; height: 18px; } .tubes [aria-pressed=true] .tube i { background: #fff; } .tubes [aria-pressed=true] .badge { box-shadow: 0 0 0 3px var(--blue), 0 0 0 6px #fff; }
+/* 4. Giorni */
+.days7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; margin: 8px -6px 0; row-gap: 2px; } .week { font-size: 13px; color: var(--dim); height: 26px; }
+.days7 button, .days7 .next { position: relative; width: 46px; max-width: 100%; height: 46px; display: grid; place-items: center; font-size: 16px; border-radius: 50%; color: var(--navy); font-weight: 600; } .days7 .next, .days7 .none { color: #fff; font-weight: 400; } .days7 .next { opacity: .62; }
+.days7 button i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * 46px); height: calc(var(--d) * 46px); transform: translate(-50%, -50%); border-radius: 50%; background: var(--sky); } .days7 button span { position: relative; } .days7 .most i { background: #fff; }
+.days7 .none::after { content: ''; position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--mid); }
+.days7 .now span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } .days7 [aria-pressed=true] { box-shadow: 0 0 0 3px #fff; }
+@media (min-width: 960px) {
+  .looks { max-width: 420px; margin-bottom: 14px; } .orbs:has(.rest) { height: clamp(380px, 58dvh, 560px); }
+  .tile.rest .big { line-height: 84px; --max: 84px; } .mosaic { height: clamp(300px, 44dvh, 420px); }
+  .tank { height: clamp(260px, 38dvh, 360px); } .tank .big { --max: 92px; line-height: 96px; } .tubes { max-width: 640px; }
+  .days7 { margin-top: 0; row-gap: 4px; }
+}
+@media (max-width: 345px) { .days7 { margin: 8px 0 0; } .looks button { font-size: 13px; } }
