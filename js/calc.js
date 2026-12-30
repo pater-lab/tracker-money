@@ -1,5 +1,5 @@
 // Calcoli puri: nessun accesso a schermo, rete o memoria. Provati in tests/calcoli.mjs.
-import { PAYDAY, SALARY } from './config.js';
+import { PAYDAY, SALARY, CATEGORY_ORDER } from './config.js';
 
 export const MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const WEEKDAYS = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
@@ -66,6 +66,10 @@ export function makePeriods(movements) {
   return { startOf, periodOf, hasSalary: starts.size > 0 };
 }
 
+const place = CATEGORY_ORDER.map((n) => n.toLowerCase());
+const rank = (c) => { const i = place.indexOf(c.nome.toLowerCase()); return i < 0 ? place.length - 1.5 : i; };
+export const inOrder = (categories) => [...categories].sort((a, b) => rank(a) - rank(b));
+
 const spentBy = (rows) => {
   const by = new Map();
   for (const m of rows) if (m.tipo === 'uscita') by.set(m.categoria, [...(by.get(m.categoria) ?? []), m.importo]);
@@ -120,7 +124,7 @@ export function summarize(movements, categories, now) {
   const names = variable.map((c) => c.nome);
   const cats = [...variable.map((c) => ({ name: c.nome, budget: c.budget })),
     ...[...by.keys()].filter((n) => !names.includes(n)).map((name) => ({ name, budget: 0 }))] // categorie tolte ma usate
-    .map((c) => ({ ...c, spent: by.get(c.name) ?? 0, left: sum([c.budget, -(by.get(c.name) ?? 0)]) }));
+    .map((c) => ({ ...c, spent: by.get(c.name) ?? 0, left: sum([c.budget, -(by.get(c.name) ?? 0)]), moves: rows.filter((m) => m.tipo === 'uscita' && m.categoria === c.name).length }));
 
   // Nei primi giorni il ritmo non dice nulla: finché non passa una settimana vale il budget.
   const early = elapsed < 7;

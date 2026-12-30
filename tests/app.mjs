@@ -8,8 +8,8 @@ const { url, close, site } = await serve();
 const browser = await chromium.launch(), shots = process.env.SHOTS;
 const eq = assert.deepEqual, PHONE = { width: 412, height: 850 }, WIDE = { width: 1280, height: 800 };
 
-async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 'block' } = {}) {
-  const ctx = await browser.newContext({ viewport, serviceWorkers: sw, locale: 'it-IT', timezoneId: 'Europe/Zurich', hasTouch: viewport === PHONE, deviceScaleFactor: shots ? 2 : 1 });
+async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 'block', motion = false } = {}) {
+  const ctx = await browser.newContext({ viewport, serviceWorkers: sw, locale: 'it-IT', timezoneId: 'Europe/Zurich', hasTouch: viewport === PHONE, deviceScaleFactor: shots ? 2 : 1, reducedMotion: motion ? 'no-preference' : 'reduce' });
   await g.connect(ctx);
   ctx.setDefaultTimeout(8000); const p = await ctx.newPage(); p.problems = [];
   p.on('pageerror', (e) => p.problems.push(e.message));
@@ -134,6 +134,17 @@ try {
     await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.has('Una riga del foglio');
     const hand = g.tab(101).filter((r) => r[4] === 'a mano')[0]; eq(hand[3], 7.9); assert.match(hand[5], /^[0-9a-f-]{36}$/);
     await phone.tab('Movimenti'); await phone.has('a mano');
+  });
+  await test('sfere: si toccano, portano ai movimenti senza ripetere la categoria, si trascinano e poi stanno ferme', async () => {
+    await phone.tab('Mese'); await phone.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await phone.waitForTimeout(80);
+    eq(await phone.locator('.orb[aria-pressed=true]').count(), 1); await phone.getByRole('button', { name: /^Vedi i \d+ movimenti/ }).click();
+    const list = phone.locator('.plainlist .move'), n = rows(g).filter((r) => r[2] === 'Salute').length; await list.first().waitFor(); eq(await list.count(), n);
+    assert.ok(!/Salute/.test(await phone.locator('.plainlist').innerText())); eq((await phone.locator('.plainlist').innerText()).match(/Oggi/g).length, 1, 'il giorno una volta sola');
+    await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
+    const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(5000);
+    const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme');
+    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 330, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); await m.mouse.up();
+    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
   });
   await test('andamento e storico', async () => {
     await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.has('Spese giorno per giorno');

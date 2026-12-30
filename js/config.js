@@ -12,5 +12,8 @@ export const PAYDAY = 25;                  // se cade nel weekend vale il venerd
 export const SALARY = 'Stipendio';         // questa entrata fa partire il mese nuovo
 export const INCOME = [SALARY, 'Altro'];
 
+// Ordine in cui compaiono le categorie. Quelle che non sono qui vanno prima di Extra.
+export const CATEGORY_ORDER = ['Spesa', 'Macchina', 'Trasporti', 'Cibo fuori', 'Cibo lavoro', 'Attività', 'Attività generali', 'Tempo libero', 'Viaggi', 'Regali', 'Salute', 'Extra'];
+
 // Categorie di partenza, generiche. Quelle personali si scrivono nell'app e restano nel foglio.
 export const DEFAULT_CATEGORIES = ['Spesa', 'Trasporti', 'Cibo fuori', 'Salute', 'Tempo libero', 'Extra'];

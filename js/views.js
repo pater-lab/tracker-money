@@ -1,17 +1,21 @@
 // Le schermate. Ognuna riceve i dati già calcolati e restituisce elementi; nessuna modifica i dati da sola.
-import { h, button, chip } from './dom.js';
+import { h, button } from './dom.js';
+import { icon, look } from './icons.js';
 import { spendChart } from './chart.js';
 import { money, sum, dayLabel, longDate, periodName, periodYear, today, totals } from './calc.js';
 
+const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
 const pct = (n) => `${Math.max(0, Math.min(100, n * 100))}%`;
-const bar = (ratio, over) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio) } }));
+const bar = (ratio, over, color) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio), ...(color && !over && { background: color }) } }));
+const badge = (name) => h('i', { class: 'badge', style: { '--c': look(name).color } }, icon(name));
+const pill = (name, on, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick, ...(name && !(name in KINDS) && { style: { '--c': look(name).color } }) }, name && !(name in KINDS) ? icon(name) : null, name ?? 'Tutti');
 const title = (text, ...rest) => h('header', {}, h('h1', { class: 'where' }, text), ...rest);
 export const label = (key) => `${periodName(key)} ${periodYear(key)}`;
 export const daysText = (S) => (S.daysLeft > 1 ? `${S.daysLeft} giorni allo stipendio` : S.daysLeft === 1 ? 'Domani lo stipendio' : 'Stipendio atteso');
 const lead = (strong, soft, onclick) => h(onclick ? 'button' : 'p', { class: 'lead', ...(onclick && { type: 'button', onclick }) }, strong, ' ', h('br', { class: 'phone' }), h('span', { class: 'dim' }, soft));
 
 export function welcome(ui, act) {
-  return [ui.canvas, h('p', { class: 'lead' }, 'Le tue spese, nel tuo foglio Google.', h('br'), h('span', { class: 'dim' }, 'Le vedi solo tu.')),
+  return [ui.orbs, h('p', { class: 'lead' }, 'Le tue spese, nel tuo foglio Google.', h('br'), h('span', { class: 'dim' }, 'Le vedi solo tu.')),
     h('p', { class: 'small dim' }, 'L’app crea un foglio nuovo nel tuo Drive e vede solo quello.'),
     button(ui.busy ? 'Collegamento…' : 'Accedi con Google', act.sync, { class: 'main', disabled: ui.busy })];
 }
@@ -23,9 +27,10 @@ export function mese(S, ui, act) {
   const text = money(value);
   return [
     title(label(S.current), h('span', { class: 'small dim' }, daysText(S))),
-    h('div', {}, h('div', { class: 'row small dim' }, h('span', {}, top), act.syncButton('phone')), h('div', { class: `big${text.length > 6 ? ' long' : ''}` }, text), h('span', { class: 'small dim' }, under)),
-    ui.canvas,
-    !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
+    h('div', {}, h('div', { class: 'row small dim' }, h('span', {}, top), act.syncButton('phone')), h('div', { class: `big${text.length > 6 ? ' long' : ''}`, 'data-value': String(value) }, text), h('span', { class: 'small dim' }, under)),
+    ui.orbs,
+    sel ? lead(sel.moves === 1 ? 'Vedi il movimento' : sel.moves ? `Vedi i ${sel.moves} movimenti` : 'Ancora nessuna spesa', sel.moves ? `di ${sel.name}.` : `in ${sel.name}.`, sel.moves ? () => act.showCategory(sel.name) : null)
+      : !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
       : !hasBudget ? lead('Imposta il budget', 'per sapere quanto puoi spendere al giorno.', () => act.go('budget'))
         : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
           : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
@@ -33,35 +38,38 @@ export function mese(S, ui, act) {
       h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
     h('section', {}, h('div', { class: 'row small' }, h('h2', { class: 'small' }, 'Categorie'), button('Budget', () => act.go('budget'), { class: 'text phone' })),
       h('div', { class: 'cats' }, S.cats.map((c) => h('button', { type: 'button', class: `cat${sel && sel !== c ? ' off' : ''}`, 'aria-pressed': String(sel === c), onclick: () => act.select(c.name) },
-        h('span', { class: 'row' }, h('span', {}, c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)} CHF` : ' CHF')),
-        bar(c.budget ? c.spent / c.budget : 0, c.spent > c.budget))))),
+        h('span', { class: 'row' }, h('span', { class: 'who' }, badge(c.name), c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)} CHF` : ' CHF')),
+        bar(c.budget ? c.spent / c.budget : 0, c.spent > c.budget, look(c.name).color))))),
   ];
 }
 
-const KINDS = { Fisse: 'fissa', Entrate: 'entrata' };
 export function movimenti(S, ui, act) {
   const keys = [...S.byPeriod.keys()].filter((k) => k <= S.current).sort((a, b) => a - b);
   const key = keys.includes(ui.period) ? ui.period : S.current, i = keys.indexOf(key), all = S.byPeriod.get(key);
   const rows = all.filter((m) => !ui.filter || (ui.filter in KINDS ? m.tipo === KINDS[ui.filter] : m.tipo === 'uscita' && m.categoria === ui.filter));
   const names = [...new Set(all.filter((m) => m.tipo === 'uscita').map((m) => m.categoria))].sort((a, b) => S.cats.findIndex((c) => c.name === a) - S.cats.findIndex((c) => c.name === b));
   const filters = [null, ...names, ...Object.keys(KINDS).filter((k) => all.some((m) => m.tipo === KINDS[k]))], now = today();
-  const due = !ui.filter || ui.filter === 'Fisse' ? S.due.find((d) => d.key === key) : null, t = totals(rows);
+  const due = !ui.filter || ui.filter === 'Fisse' ? S.due.find((d) => d.key === key) : null, t = totals(rows), one = ui.filter && !(ui.filter in KINDS);
   if (ui.filter && !filters.includes(ui.filter)) filters.push(ui.filter);
   const days = [...new Set(rows.map((m) => m.data))].sort().reverse();
   const step = (d, text, say) => button(text, () => act.period(keys[i + d]), { class: 'text', 'aria-label': say, disabled: !keys[i + d], style: { minWidth: '44px', textAlign: 'center', visibility: keys[i + d] ? 'visible' : 'hidden' } });
   return [
     h('header', { class: 'keep' }, h('h1', {}, 'Movimenti'), h('div', { class: 'row', style: { gap: '4px' } }, step(-1, '‹', 'Mese precedente'), h('span', { class: 'small' }, label(key)), step(1, '›', 'Mese successivo'))),
-    h('div', { class: 'scroller' }, filters.map((n) => chip(n ?? 'Tutti', ui.filter === n, () => act.filter(n)))),
-    h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(t.income)} CHF entrati` : ui.filter === 'Fisse' ? `${money(t.fixed)} CHF di fisse`
+    h('div', { class: 'scroller' }, filters.map((n) => pill(n, ui.filter === n, () => act.filter(n)))),
+    one ? h('p', { class: 'small dim' }, rows.length ? `${money(t.spent)} CHF in ${rows.length === 1 ? 'una spesa' : `${rows.length} spese, in media ${money(t.spent / rows.length)}`}` : '0 CHF')
+      : h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(t.income)} CHF entrati` : ui.filter === 'Fisse' ? `${money(t.fixed)} CHF di fisse`
       : `${money(t.spent)} CHF spesi${t.fixed ? `, più ${money(t.fixed)} di fisse` : ''}`),
     due ? h('section', { class: 'due' }, h('div', { class: 'day small dim' }, h('h2', { class: 'small' }, 'Fisse da confermare'), h('span', {}, money(sum(due.items.map((c) => c.budget))))),
       due.items.map((c) => h('div', { class: 'move' },
-        h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, h('span', {}, c.nome, h('small', {}, 'Tocca per cambiare o saltare')), h('span', {}, c.budget ? money(c.budget) : '')),
+        h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, badge(c.nome), h('span', {}, c.nome, h('small', {}, 'Cambia o salta')), h('span', {}, c.budget ? money(c.budget) : '')),
         button('Pagata', () => act.payFixed(c, due), { class: 'chip', 'aria-label': `Pagata ${c.nome}` })))) : null,
-    h('div', {}, days.map((d) => {
+    // Dentro una categoria il nome si sa già: al suo posto il giorno, scritto una volta sola, e la nota.
+    one ? h('div', { class: 'plainlist' }, [...rows].sort((a, b) => (a.data === b.data ? (a.modificato < b.modificato ? 1 : -1) : a.data < b.data ? 1 : -1)).map((m, i, list) => { const same = list[i - 1]?.data === m.data; return h('button', { type: 'button', class: `move${same ? ' same' : ''}`, 'aria-label': `${dayLabel(m.data, now)}, ${m.commento ? `${m.commento}, ` : ''}${money(m.importo)} franchi`, onclick: () => act.edit(m) },
+      h('span', { class: 'when' }, same ? '' : dayLabel(m.data, now)), h('span', { class: 'dim' }, m.commento), h('span', {}, money(m.importo))); }), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
+    : h('div', {}, days.map((d) => {
       const list = rows.filter((m) => m.data === d).sort((a, b) => (a.modificato < b.modificato ? 1 : -1)), day = totals(list), spent = sum([day.spent, day.fixed]);
       return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? money(spent) : '')),
-        list.map((m) => h('button', { type: 'button', class: 'move', onclick: () => act.edit(m) }, h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
+        list.map((m) => h('button', { type: 'button', class: 'move', onclick: () => act.edit(m) }, badge(m.categoria), h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
           h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? (m.tipo === 'entrata' ? '+' : '') + money(m.importo) : 'Saltata')))];
     }).flat(2), rows.length || due ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
   ];
@@ -69,6 +77,7 @@ export function movimenti(S, ui, act) {
 
 export function andamento(S, ui, act) {
   const gap = Math.round(S.forecast - S.planned), bars = [...S.closed.slice(-5).map((p) => ({ key: p.key, v: p.saved })), { key: S.current, v: S.forecast, next: true }];
+  const parts = [['Fisse', S.fixed], ['Spese', S.spent], ['Restano', S.saved]];
   const top = Math.max(1, ...bars.map((b) => b.v)), chosen = bars.find((b) => b.key === ui.bar) ?? bars.at(-1);
   return [
     title('Andamento', button('Storico', () => act.go('storico'), { class: 'text' })),
@@ -77,8 +86,8 @@ export function andamento(S, ui, act) {
         S.early ? 'Tra qualche giorno vedrai la stima sul tuo ritmo.' : !S.budget ? 'Imposta il budget per avere un confronto.' : !gap ? 'Sei in linea con il budget.' : `${money(Math.abs(gap))} in ${gap < 0 ? 'meno' : 'più'} di quanto prevede il budget.`),
     h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
     h('div', {}, h('div', { class: 'small dim' }, 'Entrate'), h('div', { class: 'value' }, money(S.income))),
-    h('div', { class: 'flow' }, h('canvas', { id: 'flow', role: 'img', 'aria-label': 'Le entrate divise in fisse, spese e quello che resta.' }),
-      [['Fisse', S.fixed], ['Spese', S.spent], ['Restano', S.saved]].map(([n, v], i) => h('div', { style: { top: `${[12, 84, 156][i]}px` } }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v))))),
+    h('div', { class: 'split' }, h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),
+      h('div', { class: 'keys3' }, parts.map(([n, v]) => h('div', { class: n.toLowerCase() }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)))))),
     S.closed.length ? h('section', {}, h('h2', {}, 'Risparmio degli ultimi mesi'), h('p', { class: 'small dim' }, `${label(chosen.key)}: ${money(Math.round(chosen.v))} CHF${chosen.next ? ', previsione' : ''}`),
       h('div', { class: 'bars' }, bars.map((b) => h('button', { type: 'button', class: b.next ? 'next' : '', 'aria-pressed': String(b === chosen), 'aria-label': `${label(b.key)} ${money(Math.round(b.v))} franchi`, onclick: () => act.bar(b.key) },
         h('i', { style: { height: `${Math.max(2, Math.round(b.v / top * 104))}px` } }), periodName(b.key).slice(0, 3).toLowerCase())))) : null,

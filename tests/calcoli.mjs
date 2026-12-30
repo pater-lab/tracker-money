@@ -61,10 +61,13 @@ eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), 
 cats.pop();
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
-eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3 }, 199.7, -2]);
+eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3, moves: 2 }, 199.7, -2]);
 eq(s.daily, 199.7);
 eq(c.summarize([out('2026-12-30', 500)], [cats[0]], '2026-12-30').daily, 0);
 eq(c.summarize([pay('2026-12-29')], cats, '2026-12-30').early, true);
+
+// Ordine delle categorie: quello scelto, le sconosciute prima di Extra
+eq(c.inOrder(['Extra', 'Barca', 'Salute', 'Regali', 'Attività generali', 'Cibo lavoro', 'cibo fuori', 'Macchina', 'Spesa'].map((nome) => ({ nome }))).map((x) => x.nome), ['Spesa', 'Macchina', 'cibo fuori', 'Cibo lavoro', 'Attività generali', 'Regali', 'Salute', 'Barca', 'Extra']);
 
 // Importi e date
 eq(c.sum([0.1, 0.2]), 0.3);

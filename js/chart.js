@@ -1,9 +1,7 @@
 // Quanto hai speso, giorno per giorno: la linea sale quando spendi e resta piatta quando non spendi.
-import { h } from './dom.js';
+import { h, svg } from './dom.js';
 import { money, shortDate, longDate } from './calc.js';
 
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs, ...children) => { const el = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); el.append(...children); return el; };
 // Tacche tonde: 1, 2 o 5 seguito da zeri, al massimo quattro.
 function ticks(top) {
   const raw = top / 4, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((n) => n * unit).find((s) => s >= raw);

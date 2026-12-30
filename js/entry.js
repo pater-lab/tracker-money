@@ -1,5 +1,6 @@
 // Inserimento e modifica di un movimento. Su telefono copre lo schermo, su PC è sempre a destra.
-import { h, button, chip } from './dom.js';
+import { h, button } from './dom.js';
+import { icon, look } from './icons.js';
 import { INCOME, SALARY } from './config.js';
 import { today, parseAmount, periodName, periodOpenedBy } from './calc.js';
 
@@ -15,7 +16,8 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   const amount = h('input', { class: 'sum', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Importo in CHF',
     oninput: () => { type(amount.value); } });
   const under = h('p', { class: 'small dim' });
-  const slot = h('div', { class: 'slot phone' });
+  // La sfera della categoria: cresce mentre scrivi l'importo.
+  const ball = h('div', { class: 'orb preview' }), slot = h('div', { class: 'slot phone', 'aria-hidden': 'true' }, ball);
   const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
   const note = h('input', { type: 'text', 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '200', autocomplete: 'off', oninput: () => { e.commento = note.value; } });
   const chips = h('div', { class: 'chips' });
@@ -33,6 +35,7 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   }
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '←'].map((k) => button(k, () => {
     type(k === '←' ? e.importo.slice(0, -1) : k === ',' ? (e.importo.includes('.') ? e.importo : `${e.importo || '0'}.`) : e.importo + k);
+    navigator.vibrate?.(6);
   }, { 'aria-label': k === '←' ? 'Cancella' : k === ',' ? 'Virgola' : k }));
 
   form.append(
@@ -59,7 +62,11 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     date.max = today(); date.value = e.data;
     if (note.value !== e.commento) note.value = e.commento;
     const names = e.tipo === 'entrata' ? INCOME : categories();
-    chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => chip(n, n === e.categoria, () => set({ categoria: n }))));
+    chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === e.categoria), style: { '--c': look(n).color }, onclick: () => set({ categoria: n }) }, icon(n), n)));
+    if (ball.dataset.name !== e.categoria) { ball.dataset.name = e.categoria; ball.replaceChildren(icon(e.categoria)); }
+    ball.style.setProperty('--c', look(e.categoria).color);
+    const room = Math.min(slot.clientHeight, 240) - 12, n = value() || 0;
+    ball.style.transform = `translate(-50%, -50%) scale(${(Math.max(40, Math.min(room, 76 + Math.sqrt(n) * 9)) / 200).toFixed(3)})`;
     remove.hidden = !e.id;
     remove.textContent = e.fresh ? 'Salta' : 'Elimina';
     close.classList.toggle('phone', !e.id);
@@ -70,12 +77,12 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
 
   e = blank(); draw();
   return {
-    slot,
     reset(cat, tipo) { e = blank(cat); if (tipo === 'entrata') Object.assign(e, { tipo, categoria: SALARY }); draw(); },
     load(m) { e = { ...m, importo: m.importo ? String(m.importo) : '' }; draw(); },
     refresh() { if (!e.id && e.tipo === 'uscita' && !categories().includes(e.categoria)) e.categoria = categories()[0] ?? 'Extra'; draw(); },
     // Su telefono si usa il tastierino dell'app, non quello di Android.
     setKeypad(on) { amount.readOnly = on; amount.inputMode = on ? 'none' : 'decimal'; },
+    get category() { return e.categoria; },
     get dirty() { return Boolean(e.id || e.importo || e.commento); },
   };
 }

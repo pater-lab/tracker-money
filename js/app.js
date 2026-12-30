@@ -3,16 +3,17 @@ import * as store from './store.js';
 import * as views from './views.js';
 import { sync, forgetSheet } from './sync.js';
 import { loadGoogle, hasToken, forgetToken } from './auth.js';
-import { summarize, today, money, parseAmount } from './calc.js';
-import { createBeam, drawFlow } from './fibre.js';
+import { summarize, today, money, parseAmount, inOrder } from './calc.js';
+import { createOrbs } from './orbs.js';
+import { look } from './icons.js';
 import { createEntry } from './entry.js';
 import { readFile, planImport } from './import.js';
 import { h, button } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia('(min-width: 960px)');
-const canvas = h('canvas', { class: 'beam', 'aria-hidden': 'true' }), beam = createBeam(canvas);
-const ui = { canvas, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false };
+const orbs = createOrbs({ onTap: (name) => act.select(name) }), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false };
 const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget' };
 const TABS = [['', 'Mese'], ['movimenti', 'Movimenti'], ['andamento', 'Andamento'], ['storico', 'Storico', 'wide'], ['budget', 'Budget', 'wide']];
 
@@ -20,13 +21,7 @@ let screen = '', openedHere = false, S;
 const route = () => location.hash.slice(1);
 const go = (to) => { location.hash = to; };
 const linked = () => Boolean(store.state.sheetId);
-const names = () => store.alive('categorie').filter((c) => c.tipo !== 'fissa').map((c) => c.nome);
-
-// Nell'inserimento le categorie più usate vengono per prime.
-function byUse() {
-  const uses = new Map(); for (const m of store.alive('movimenti')) uses.set(m.categoria, (uses.get(m.categoria) ?? 0) + 1);
-  return names().sort((a, b) => (uses.get(b) ?? 0) - (uses.get(a) ?? 0));
-}
+const names = () => inOrder(store.alive('categorie')).filter((c) => c.tipo !== 'fissa').map((c) => c.nome);
 
 // --- Avvisi, con "Annulla" quando si può tornare indietro
 let toastTimer;
@@ -74,13 +69,14 @@ function fixedRow(c, { key, date }) {
 
 // --- Inserimento
 const entry = createEntry($('entry'), {
-  categories: byUse,
+  categories: names,
   onSave({ fresh, ...m }) {          // fresh: fissa da confermare, ha già il suo id
     const isNew = !m.id, row = { ...m, id: m.id ?? crypto.randomUUID() };
     if (!change('movimenti', row, fresh ? paidText(m) : `${isNew ? 'Salvata' : 'Modificata'} · ${m.categoria} ${money(m.importo)}`)) return;
     send();                       // prima di chiudere: il tocco deve essere ancora valido per Google
     closeEntry();
-    beam.play({ flash: true });
+    navigator.vibrate?.([10, 40, 18]);
+    if (m.tipo === 'uscita') setTimeout(() => orbs.bump(m.categoria), 60);
   },
   onDelete(id) {
     const m = store.state.movimenti[id];
@@ -98,7 +94,8 @@ function closeEntry() {
 
 const act = {
   go, syncButton, sync: () => send({ loud: true }),
-  select: (n) => { ui.selected = ui.selected === n ? null : n; schedule(); },
+  select: (n) => { if (!linked()) return; ui.selected = ui.selected === n ? null : n; schedule(); },
+  showCategory: (n) => { ui.period = null; ui.filter = n; go('movimenti'); },
   add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(); },
   addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(); if (wide.matches) $('entry').querySelector('.sum').focus(); },
   edit: (m) => { entry.load(m); openEntry(); },
@@ -160,6 +157,22 @@ function renew() {
 }
 
 // --- Disegno. Più richieste ravvicinate diventano un disegno solo; chi sta scrivendo non perde il cursore.
+const SAMPLE = [['Spesa', 6], ['Macchina', 4], ['Cibo fuori', 9], ['Attività', 3], ['Viaggi', 7], ['Regali', 2], ['Salute', 2]].map(([name, value]) => ({ name, value, text: '' })); // schermata di benvenuto
+let drawn = false, shown = 0, counting = 0;
+// Il numero grande scorre verso il nuovo valore.
+function countUp() {
+  const big = $('view').querySelector('[data-value]');
+  cancelAnimationFrame(counting);
+  if (!big) return;
+  const to = Number(big.dataset.value), from = shown, t0 = performance.now();
+  if (calm.matches || from === to || document.hidden) { shown = to; return; }
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / 550); shown = p < 1 ? from + (to - from) * (1 - (1 - p) ** 4) : to;
+    big.textContent = money(p < 1 ? Math.round(shown) : to);
+    if (p < 1) counting = requestAnimationFrame(tick);
+  };
+  tick(t0);
+}
 let queued = false, focusKey = null;
 function schedule(discard = false) {
   if (discard === true) document.activeElement?.blur?.();
@@ -172,11 +185,11 @@ function draw() {
   if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
-  const categories = store.alive('categorie');
+  const categories = inOrder(store.alive('categorie'));
   S = summarize(store.alive('movimenti'), categories, today());
 
   const active = document.activeElement, key = focusKey ?? active?.dataset?.key, typed = !focusKey && key ? active.value : null;
-  $('view').className = linked() ? '' : 'welcome';
+  $('view').className = `${linked() ? '' : 'welcome'}${changed || !drawn ? ' enter' : ''}`; drawn = true;
   $('view').replaceChildren(...(linked() ? views[SCREENS[screen]](S, ui, act, categories) : views.welcome(ui, act)).filter(Boolean));
   if (key) {
     const field = $('view').querySelector(`[data-key="${CSS.escape(key)}"]`);
@@ -196,17 +209,19 @@ function draw() {
   document.documentElement.style.overflow = entering ? 'hidden' : '';
   entry.setKeypad(!wide.matches);
   entry.refresh();
-  if (entering) entry.slot.replaceChildren(canvas);
   if (changed) scrollTo(0, 0);
-  if (canvas.isConnected) beam.refresh();
-  const flow = $('flow'); if (flow) drawFlow(flow, [S.fixed, S.spent, Math.max(0, S.saved)]);
+  const row = $('view').querySelector('.scroller'), chosen = row?.querySelector('[aria-pressed=true]');
+  if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
+  if (orbs.el.isConnected) orbs.update(linked() ? S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null })) : SAMPLE, ui.selected);
+  const tone = entering ? entry.category : ui.selected ?? (screen === 'movimenti' ? ui.filter : null);
+  document.body.style.setProperty('--glow', tone ? look(tone).color : '#7F8CFF');
+  countUp();
   renew();
 }
 
 addEventListener('hashchange', () => {
   if (route() !== 'nuova') { if (openedHere) { openedHere = false; entry.reset(); } }
   draw();
-  if (route() === '' || route() === 'nuova') beam.play();
 });
 addEventListener('resize', () => schedule());
 addEventListener('online', () => { loadGoogle().catch(() => {}); send({ tap: false }); });
@@ -215,7 +230,6 @@ store.onChange(() => schedule());
 
 if (route() === 'nuova') history.replaceState(null, '', '#');
 draw();
-beam.play();
 document.fonts?.ready.then(() => schedule());
 loadGoogle().catch(() => {});       // pronto in anticipo, così la finestra si apre subito al tocco
 
