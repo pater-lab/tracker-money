@@ -98,6 +98,21 @@ export function storico(S, ui, act) {
   ];
 }
 
+// Un file scelto da qui viene letto sul dispositivo; prima di salvare si vede cosa cambia.
+function importBox(plan, act) {
+  if (!plan) return h('label', { class: 'plain pick' }, 'Importa da file', h('input', { type: 'file', accept: '.json,application/json', onchange: (e) => e.target.files[0] && act.readImport(e.target.files[0]) }));
+  const count = (tipo, one, many) => { const n = plan.movimenti.filter((m) => m.tipo === tipo && m.id !== plan.salary?.id).length; return n ? `${n} ${n === 1 ? one : many}` : null; };
+  const added = plan.categorie.filter((c) => !c.eliminato).length;
+  const text = [count('uscita', 'spesa', 'spese'), count('entrata', 'entrata', 'entrate'), count('fissa', 'fissa', 'fisse'), added ? `${added} categorie nuove o completate` : null].filter(Boolean).join(', ');
+  const spent = totals(plan.movimenti).spent;
+  return h('div', { class: 'plan' }, h('p', {}, text ? `Da importare: ${text}.` : plan.salary ? 'Da aggiornare: lo stipendio.' : 'Niente di nuovo da importare.'),
+    spent ? h('p', { class: 'small dim' }, `Le spese fanno ${money(spent)} CHF in tutto.`) : null,
+    plan.salary ? h('p', { class: 'small dim' }, `Lo stipendio già registrato (${longDate(plan.salary.data)}, ${money(plan.salary.importo)} CHF) prende data e importo del file.`) : null,
+    plan.skipped ? h('p', { class: 'small dim' }, `Già presenti, non ripetuti: ${plan.skipped}.`) : null,
+    plan.removed ? h('p', { class: 'small dim' }, `Categorie di partenza mai usate, tolte: ${plan.removed}.`) : null,
+    h('div', { class: 'row' }, button('Annulla', act.cancelImport, { class: 'ghost' }), text || plan.salary ? button('Importa', act.doImport, { class: 'main' }) : null));
+}
+
 export function budget(S, ui, act, categories) {
   const group = (tipo, name, note) => {
     const list = categories.filter((c) => c.tipo === tipo);
@@ -113,6 +128,7 @@ export function budget(S, ui, act, categories) {
     h('div', { class: 'columns' }, group('variabile', 'Categorie'), group('fissa', 'Spese fisse', 'L’importo previsto. Ogni mese le confermi in Movimenti quando le paghi.')),
     h('section', { class: 'section' }, h('div', { class: 'row' }, h('h2', {}, 'I tuoi dati'), act.syncButton()),
       ui.sheetUrl ? h('a', { href: ui.sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Apri il foglio Google') : null,
+      importBox(ui.plan, act),
       button(ui.leaving ? 'Tocca ancora per confermare' : 'Esci da questo dispositivo', act.leave, { class: 'plain' }),
       ui.leaving ? h('p', { class: 'small dim' }, ui.pending ? `Attenzione: ${ui.pending} modifiche non ancora inviate andranno perse.` : 'I dati vengono tolti da qui e restano nel foglio.') : null),
   ];

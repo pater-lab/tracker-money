@@ -76,6 +76,6 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     refresh() { if (!e.id && e.tipo === 'uscita' && !categories().includes(e.categoria)) e.categoria = categories()[0] ?? 'Extra'; draw(); },
     // Su telefono si usa il tastierino dell'app, non quello di Android.
     setKeypad(on) { amount.readOnly = on; amount.inputMode = on ? 'none' : 'decimal'; },
-    get editing() { return e.id; },
+    get dirty() { return Boolean(e.id || e.importo || e.commento); },
   };
 }

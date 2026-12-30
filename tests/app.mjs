@@ -1,9 +1,10 @@
 // Prova l'app vera in un browser, con un Google finto. Uso: node tests/app.mjs
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { serve, fakeGoogle } from './google.mjs';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)('playwright');
-const { url, close } = await serve();
+const { url, close, site } = await serve();
 const browser = await chromium.launch(), shots = process.env.SHOTS;
 const eq = assert.deepEqual, PHONE = { width: 412, height: 850 }, WIDE = { width: 1280, height: 800 };
 
@@ -203,6 +204,33 @@ try {
     await p.context().setOffline(true); await p.reload(); await p.locator('.big').waitFor();
     eq(await p.evaluate(() => document.fonts.check('17px "Host Grotesk"')), true);
     await p.add('9', 'Spesa'); await p.has('Invia 1');
+  });
+  await test('import da file: anteprima, niente doppioni, si può annullare', async () => {
+    const g5 = fakeGoogle(), p = await device(g5); all.push(p); await p.login();
+    await p.add('4000', 'Stipendio', { kind: 'Entrata', date: '2026-12-16' }); await p.add('20', 'Cibo fuori', { date: '2026-12-18' });
+    const mov = (id, data, importo, categoria, tipo = 'uscita') => ({ id, data, importo, categoria, tipo, commento: '' });
+    const file = { categorie: [{ nome: 'Spesa' }, { nome: 'Cibo fuori' }, { nome: 'Extra' }, { nome: 'Salute' }, { nome: 'Auto' }, { nome: 'Affitto', tipo: 'fissa', budget: 700.5 }],
+      movimenti: [mov('t1', '2026-12-15', 6000, 'Stipendio', 'entrata'), mov('t2', '2026-12-18', 20, 'Cibo fuori'), mov('t3', '2026-12-18', 20, 'Cibo fuori'), mov('t4', '2026-12-19', 48.77, 'Auto')] };
+    const pick = async (o) => { await p.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) }); };
+    await p.locator('#view').getByRole('button', { name: 'Budget', exact: true }).click();
+    await pick({ movimenti: [mov('x', '2026-13-40', 1, 'Spesa')] }); await p.has('non è un import valido');
+    await pick(file); await p.has('2 spese'); await p.has('16 dicembre, 4’000 CHF'); await p.has('non ripetuti: 1'); await p.shot('17-import');
+    await p.getByRole('button', { name: 'Importa', exact: true }).click(); await p.idle(); await p.has('Import fatto');
+    eq(rows(g5).map((r) => [r[0], r[2], r[3]]), [[46371, 'Stipendio', 6000], [46374, 'Cibo fuori', 20], [46374, 'Cibo fuori', 20], [46375, 'Auto', 48.77]]);
+    eq(await p.big(), '88.77'); await p.has('CHF dal 15 dicembre'); await p.has('Una spesa fissa da confermare');
+    const names = () => g5.tab(102).slice(1).filter((r) => r[5] !== 'sì').map((r) => r[0]).sort(); eq(names(), ['Affitto', 'Auto', 'Cibo fuori', 'Extra', 'Salute', 'Spesa']);
+    await p.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await p.waitForTimeout(50); await p.idle();
+    eq([rows(g5).map((r) => r[3]), names().length], [[4000, 20], 6]);
+    await p.locator('#view').getByRole('button', { name: 'Budget', exact: true }).click(); await pick(file); await p.has('Lo stipendio già registrato');
+  });
+  await test('versione nuova: arriva da sola, mai mentre si scrive', async () => {
+    const p = await device(fakeGoogle(), { sw: 'allow' }); all.push(p); await p.login(); await p.waitForFunction(() => navigator.serviceWorker.controller);
+    await p.reload(); await p.locator('.big').waitFor(); await p.evaluate(() => { window.vecchia = true; });
+    await p.getByRole('button', { name: 'Aggiungi movimento' }).click(); await p.locator('#entry').getByRole('button', { name: '7', exact: true }).click();
+    site.change['sw.js'] = (await readFile(new URL('../sw.js', import.meta.url), 'utf8')).replace("VERSION = 'spese-", "VERSION = 'spese-nuova-");
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(async () => (await caches.keys()).join().includes('nuova') && !(await navigator.serviceWorker.getRegistration()).installing); await p.waitForTimeout(500);
+    eq(await p.evaluate(() => [window.vecchia, document.querySelector('.sum').value]), [true, '7']);
+    await p.locator('#entry').getByRole('button', { name: 'Chiudi' }).click(); await p.waitForFunction(() => !window.vecchia); await p.locator('.big').waitFor(); delete site.change['sw.js'];
   });
   await test('schermi piccoli: niente fuori dal bordo, Salva sempre visibile', async () => {
     for (const viewport of [{ width: 360, height: 616 }, { width: 393, height: 780 }, { width: 960, height: 640 }]) {

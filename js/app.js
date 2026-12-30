@@ -6,6 +6,7 @@ import { loadGoogle, hasToken, forgetToken } from './auth.js';
 import { summarize, today, money, parseAmount, periodName } from './calc.js';
 import { createBeam, drawFlow } from './fibre.js';
 import { createEntry } from './entry.js';
+import { readFile, planImport } from './import.js';
 import { h, button } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
@@ -124,11 +125,33 @@ const act = {
     if (change('categorie', { id, nome, tipo, budget: 0 })) focusKey = `${id}-nome`;
   },
   removeCategory(c) { change('categorie', { ...store.state.categorie[c.id], eliminato: true }, `Tolta · ${c.nome}`); send({ tap: false }); },
+  // Import: prima si legge il file e si mostra cosa succede, poi si conferma.
+  async readImport(file) {
+    try { ui.plan = planImport(readFile(await file.text()), store.state); } catch (e) { ui.plan = null; toast(e.message); }
+    draw(); $('view').querySelector('.plan')?.scrollIntoView({ block: 'center' });
+  },
+  cancelImport() { ui.plan = null; schedule(); },
+  doImport() {
+    const { movimenti, categorie } = ui.plan, old = (t, list) => list.map((r) => store.state[t][r.id] ?? { ...r, eliminato: true });
+    const before = { movimenti: old('movimenti', movimenti), categorie: old('categorie', categorie) };
+    if (!change('categorie', categorie) || !change('movimenti', movimenti)) return;
+    ui.plan = null;
+    toast('Import fatto.', () => { store.put('movimenti', before.movimenti); store.put('categorie', before.categorie); send(); });
+    send(); go('');
+  },
   leave() {
     if (!ui.leaving) { ui.leaving = true; return schedule(); }
     ui.leaving = false; forgetToken(); forgetSheet(); store.clearDevice(); go('');
   },
 };
+
+// --- Ricarica dopo un aggiornamento dell'app, mai mentre scrivi.
+let registration, fresh = false;
+const checkUpdate = () => registration?.update().catch(() => {});
+function renew() {
+  const writing = route() === 'nuova' || entry.dirty || ui.plan || document.activeElement?.matches?.('#view input');
+  if (fresh && !ui.busy && !writing) { fresh = false; location.reload(); }
+}
 
 // --- Disegno. Più richieste ravvicinate diventano un disegno solo; chi sta scrivendo non perde il cursore.
 let queued = false, focusKey = null;
@@ -140,7 +163,7 @@ function draw() {
   const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
   const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
   const changed = next !== screen; screen = next;
-  if (changed) { ui.selected = null; ui.leaving = false; }
+  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
   const categories = store.alive('categorie');
@@ -171,6 +194,7 @@ function draw() {
   if (changed) scrollTo(0, 0);
   if (canvas.isConnected) beam.refresh();
   const flow = $('flow'); if (flow) drawFlow(flow, [S.fixed, S.spent, Math.max(0, S.saved)]);
+  renew();
 }
 
 addEventListener('hashchange', () => {
@@ -180,7 +204,7 @@ addEventListener('hashchange', () => {
 });
 addEventListener('resize', () => schedule());
 addEventListener('online', () => { loadGoogle().catch(() => {}); send({ tap: false }); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { schedule(); send({ tap: false }); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); schedule(); send({ tap: false }); } });
 store.onChange(() => schedule());
 
 if (route() === 'nuova') history.replaceState(null, '', '#');
@@ -188,5 +212,12 @@ draw();
 beam.play();
 document.fonts?.ready.then(() => schedule());
 loadGoogle().catch(() => {});       // pronto in anticipo, così la finestra si apre subito al tocco
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+
+// --- Aggiornamento dell'app: si cerca a ogni apertura e ritorno; la pagina si ricarica da sola, mai mentre scrivi.
+if (navigator.serviceWorker) {
+  const updating = Boolean(navigator.serviceWorker.controller); // alla prima installazione non serve ricaricare
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) { fresh = true; renew(); } });
+  navigator.serviceWorker.register('sw.js').then((r) => { registration = r; }).catch(() => {});
+  setInterval(checkUpdate, 36e5);
+}
 navigator.storage?.persist?.();     // chiede ad Android di non cancellare la copia locale

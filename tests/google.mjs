@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 const root = new URL('..', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 
-export async function serve() {
+export async function serve(from = root) {
+  const site = { root: from, change: {} }; // change: file sostituiti, per simulare una versione nuova
   const server = http.createServer(async (req, res) => {
     const path = req.url === '/' ? 'index.html' : req.url.slice(1).split('?')[0];
-    try { const body = await readFile(new URL(path, root)); res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] ?? 'text/plain' }).end(body); } catch { res.writeHead(404).end(); }
+    try { const body = site.change[path] ?? await readFile(new URL(path, site.root)); res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] ?? 'text/plain' }).end(body); } catch { res.writeHead(404).end(); }
   }).listen(0);
   await new Promise((r) => server.once('listening', r));
-  return { url: `http://localhost:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+  return { site, url: `http://localhost:${server.address().port}/`, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
 export function fakeGoogle() {

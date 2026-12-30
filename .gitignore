@@ -2,3 +2,5 @@
 *.xlsx
 *.csv
 .env*
+import/
+gennaio-*.json
