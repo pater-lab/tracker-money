@@ -1,6 +1,7 @@
 // Inserimento e modifica di un movimento. Su telefono copre lo schermo, su PC è sempre a destra.
 import { h, button, wide } from './dom.js';
 import { icon, look } from './icons.js';
+import { badge } from './views.js';
 import { INCOME, SALARY } from './config.js';
 import { today, parseAmount, periodName, periodOpenedBy } from './calc.js';
 
@@ -20,8 +21,8 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     onkeydown: (ev) => { if (ev.key === 'Enter' && phone.matches) { ev.preventDefault(); amount.blur(); } } }); // su telefono il tasto Fine chiude solo la tastiera
   const figure = h('label', { class: 'figure' }, amount, h('i', { class: 'unit' }, 'CHF'));
   const under = h('p', { class: 'small dim' });
-  // La sfera della categoria: cresce mentre scrivi l'importo.
-  const ball = h('div', { class: 'orb preview' }), slot = h('div', { class: 'slot phone', 'aria-hidden': 'true' }, ball);
+  // Le tre monete dell'icona: crescono mentre scrivi l'importo, davanti c'è la categoria.
+  const ball = h('div', { class: 'preview' }), slot = h('div', { class: 'slot phone', 'aria-hidden': 'true' }, ball);
   const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
   // La nota cresce con il testo, così si legge sempre tutta. Su PC Invio salva, Maiusc+Invio va a capo.
   const note = h('textarea', { 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '500', rows: '1', autocomplete: 'off', oninput: () => { e.commento = note.value; grow(); },
@@ -64,10 +65,10 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     if (note.value !== e.commento) note.value = e.commento;
     grow();
     const names = e.tipo === 'entrata' ? INCOME : categories();
-    chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === e.categoria), style: { '--c': look(n).color }, onclick: () => set({ categoria: n }) }, icon(n), n)));
-    if (ball.dataset.name !== e.categoria) { ball.dataset.name = e.categoria; ball.replaceChildren(icon(e.categoria)); }
+    chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === e.categoria), style: { '--c': look(n).color }, onclick: () => set({ categoria: n }) }, badge(n), n)));
+    if (ball.dataset.name !== e.categoria) { ball.dataset.name = e.categoria; ball.replaceChildren(h('i'), h('i'), h('i', {}, icon(e.categoria))); }
     ball.style.setProperty('--c', look(e.categoria).color);
-    const room = Math.min(slot.clientHeight, 240) - 12, n = value() || 0;
+    const room = Math.min(slot.clientHeight - 12, 200, slot.clientWidth / 2), n = value() || 0;
     ball.style.transform = `translate(-50%, -50%) scale(${(Math.max(40, Math.min(room, 76 + Math.sqrt(n) * 9)) / 200).toFixed(3)})`;
     remove.hidden = !e.id;
     remove.textContent = e.fresh ? 'Salta' : 'Elimina';

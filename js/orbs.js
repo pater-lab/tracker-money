@@ -3,7 +3,7 @@
 import { h, button } from './dom.js';
 import { icon, look } from './icons.js';
 
-const GAP = 7, STEP = 1 / 60;
+const GAP = 13, STEP = 1 / 60;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // Raggi: l'area segue la spesa e tutte insieme occupano circa metà dello spazio.
@@ -20,6 +20,8 @@ export const fontFor = (text, r) => clamp(Math.min(1.36 * r / (text.length * 0.5
 
 export function createOrbs({ onTap = () => {} } = {}) {
   const el = h('div', { class: 'orbs' }), orbs = new Map();
+  const tail = [0, 1].map((i) => ({ el: h('i', { class: `ghost g${i}` }), x: 0, y: 0 })), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let lead = null; // la sfera che lascia la scia
   let W = 0, H = 0, raf = 0, quiet = 0, last = 0, spare = 0, drag = null, played = false;
 
   function make(name, i) {
@@ -33,7 +35,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
     });
     b.addEventListener('pointermove', (e) => {
       if (drag?.id !== e.pointerId) return;
-      if (!o.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) o.moved = played = true;
+      if (!o.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { o.moved = played = true; follow(o); }
       if (o.moved) { drag.tx = e.clientX - drag.dx; drag.ty = e.clientY - drag.dy; wake(); }
     });
     const drop = (e) => { if (drag?.id === e.pointerId) drag = null; };
@@ -62,6 +64,19 @@ export function createOrbs({ onTap = () => {} } = {}) {
     }
     return Math.max(0, ...list.map((o) => Math.hypot(o.x - o.px, o.y - o.py)));
   }
+  // La scia dell'icona: due monete seguono quella che trascini e la raggiungono quando ti fermi.
+  function follow(o) {
+    if (calm.matches) return;
+    lead?.b.classList.remove('lead'); lead = o; o.b.classList.add('lead');
+    for (const t of tail) { t.x = o.x; t.y = o.y; t.el.style.width = t.el.style.height = `${o.r * 2}px`; el.prepend(t.el); }
+  }
+  function trail() {
+    if (!lead) return 0;
+    let to = lead, far = 0;
+    for (const t of tail) { t.x += (to.x - t.x) * 0.2; t.y += (to.y - t.y) * 0.2; far = Math.max(far, Math.hypot(to.x - t.x, to.y - t.y)); to = t; t.el.style.transform = `translate(${(t.x - lead.r).toFixed(2)}px,${(t.y - lead.r).toFixed(2)}px)`; }
+    if (far < 0.3 && !drag) { for (const t of tail) t.el.remove(); lead.b.classList.remove('lead'); lead = null; }
+    return far;
+  }
   function paint() { for (const o of orbs.values()) o.b.style.transform = `translate(${(o.x - o.r).toFixed(2)}px,${(o.y - o.r).toFixed(2)}px)`; }
 
   // Trova il posto a tutte prima di mostrarle: sullo schermo non si vede nessun movimento.
@@ -73,10 +88,10 @@ export function createOrbs({ onTap = () => {} } = {}) {
       o.px = o.x; o.py = o.y;
       o.b.style.width = o.b.style.height = `${o.r * 2}px`;
       o.b.style.setProperty('--fs', `${fontFor(o.text, o.r).toFixed(1)}px`);
-      o.b.className = `orb${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}`;
+      o.b.className = `orb${o.r >= 50 ? ' large' : o.r < 34 ? ' small' : ''}${o.value ? '' : ' empty'}${o === lead ? ' lead' : ''}`;
     });
-    const most = Math.max(1, ...list.map((o) => o.value)); // chi pesa di più è più luminosa
-    list.forEach((o) => o.b.style.setProperty('--k', `${Math.round(Math.sqrt(Math.max(0, o.value) / most) * 100)}%`));
+    // I colori dell'icona seguono la classifica: bianca chi pesa di più, poi celeste, poi azzurra; le altre blu.
+    list.filter((o) => o.value > 0).sort((a, b) => b.value - a.value).slice(0, 3).forEach((o, i) => o.b.classList.add(`top${i + 1}`));
     for (let i = 0; i < 400; i++) step(played ? 0 : 1);
     for (const o of list) { o.px = o.x; o.py = o.y; }
     paint();
@@ -87,7 +102,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
     raf = 0;
     if (!el.isConnected || document.hidden) return;
     spare = Math.min(spare + (last ? (now - last) / 1000 : STEP), 0.06); last = now;
-    for (; spare >= STEP - 1e-4; spare -= STEP) quiet = step(0) < 0.06 && !drag ? quiet + 1 : 0;
+    for (; spare >= STEP - 1e-4; spare -= STEP) { const still = step(0) < 0.06, far = trail(); quiet = still && far < 0.3 && !drag ? quiet + 1 : 0; }
     paint();
     if (quiet < 6) raf = requestAnimationFrame(tick);
   }
@@ -105,7 +120,7 @@ export function createOrbs({ onTap = () => {} } = {}) {
         orbs.set(item.name, o);
         if (o.key !== key) {
           o.key = key; o.value = item.value; o.text = item.text; changed = true;
-          o.b.replaceChildren(icon(item.name), ...(item.text ? [h('span', { class: 'name' }, item.name), item.value ? h('b', {}, item.text, h('i', { class: 'cur' }, 'CHF')) : ''] : []));
+          o.b.replaceChildren(h('i', { class: 'badge', style: { '--c': look(item.name).color } }, icon(item.name)), ...(item.text ? [h('span', { class: 'name' }, item.name), item.value ? h('b', {}, item.text, h('i', { class: 'cur' }, 'CHF')) : ''] : []));
           o.b.setAttribute('aria-label', item.text ? `${item.name}, ${item.text} franchi` : item.name);
           o.b.toggleAttribute('data-ring', item.ratio !== null && item.ratio !== undefined);
           o.b.style.setProperty('--p', `${clamp(item.ratio ?? 0, 0, 1) * 100}%`);
@@ -121,6 +136,6 @@ export function createOrbs({ onTap = () => {} } = {}) {
       arrange(resized);
     },
     // Un lampo di luce, senza spostamenti: quando salvi una spesa.
-    flash(name) { orbs.get(name)?.b.animate([{ filter: 'brightness(1.7)' }, { filter: 'none' }], { duration: 700, easing: 'ease-out' }); },
+    flash(name) { orbs.get(name)?.b.animate([{ outline: '0px solid rgba(255,255,255,.9)' }, { outline: '22px solid rgba(255,255,255,0)' }], { duration: 700, easing: 'ease-out' }); },
   };
 }

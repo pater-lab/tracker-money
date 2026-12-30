@@ -71,7 +71,7 @@ try {
     await open('Spesa'); eq(await phone.locator('.editor').count(), 1); // Più e Meno: 10 alla volta, 50 dai 500
     for (const [say, v] of [['Meno', ''], ['Più', '10'], ['Più', '20'], ['Meno', '10']]) { await phone.getByRole('button', { name: say, exact: true }).click(); eq(await amount('Spesa').inputValue(), v); }
     await amount('Spesa').fill('495'); await phone.getByRole('button', { name: 'Più', exact: true }).click(); eq(await amount('Spesa').inputValue(), '500'); await phone.getByRole('button', { name: 'Più', exact: true }).click(); eq(await amount('Spesa').inputValue(), '550');
-    await amount('Spesa').fill('300'); await phone.getByRole('button', { name: 'Fatto' }).click(); await phone.waitForTimeout(50); eq(await phone.locator('.editor').count(), 0); await phone.has('42.50 spesi, restano 257.50');
+    await amount('Spesa').fill('300'); await phone.getByRole('button', { name: 'Fatto' }).click(); await phone.waitForTimeout(50); eq(await phone.locator('.editor').count(), 0); await phone.has('restano 257.50');
     await open('Cibo fuori'); await amount('Cibo fuori').fill('200,50'); await amount('Cibo fuori').press('Enter'); await phone.waitForTimeout(100);
     const name = phone.locator('.editor .name'); await name.fill('Ristoranti'); await name.press('Enter'); await phone.waitForTimeout(100);
     await phone.getByRole('button', { name: 'Aggiungi spesa fissa' }).click(); await phone.waitForTimeout(100);
@@ -227,7 +227,7 @@ try {
   });
   await test('tasto Indietro, accesso scaduto, foglio nel cestino, uscita', async () => {
     await phone.tab('Movimenti'); await phone.getByRole('button', { name: 'Aggiungi movimento' }).click(); await phone.goBack();
-    await phone.waitForFunction(() => !document.querySelector('#entry.open')); await phone.has('CHF spesi');
+    await phone.waitForFunction(() => !document.querySelector('#entry.open')); await phone.has('spesi');
     const before = g.logins; let once = true;
     g.hook = (m, u) => (once && /batchGet/.test(u.pathname) ? (once = false, [{ error: {} }, 401]) : null);
     await phone.add('1', 'Spesa'); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle(); g.hook = null;

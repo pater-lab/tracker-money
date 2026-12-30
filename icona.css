@@ -1,0 +1,127 @@
+/* Lo stile dell'icona: tinte piatte, un campo blu, dischi in fila separati da un anello dello stesso fondo. */
+:root { --bg: #071230; --panel: #1E63F0; --bar: #0F2050; --card: #0E1D48; --deep: #164FCB; --ink: #fff; --dim: #A3B4DA; --line: rgba(154,208,255,.14); --edge: rgba(154,208,255,.3);
+  --blue: #1E63F0; --fill: #1E63F0; --sky: #9AD0FF; --mid: #6FA0FF; --ice: #9AD0FF; --hot: #FF8272; --pick: #1E63F0; --navy: #071230; }
+body::before { display: none; }
+
+/* --- Struttura: campo blu sopra, foglio scuro sotto --- */
+#view { max-width: none; min-height: 100dvh; padding: 0; gap: 0; }
+.field { --dim: #E4EEFF; --line: rgba(255,255,255,.22); --edge: rgba(255,255,255,.4); --bar: var(--deep); background: var(--blue); padding: calc(12px + env(safe-area-inset-top, 0px)) var(--pad) 56px; }
+.sheet { position: relative; flex: 1; margin-top: -36px; padding: 28px var(--pad) calc(128px + var(--foot)); border-radius: 36px 36px 0 0; background: var(--bg); display: flex; flex-direction: column; gap: 20px; }
+.field > *, .sheet > * { max-width: 480px; margin-left: auto; margin-right: auto; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 10px; }
+.field > header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.field .hero { margin-bottom: 0; }
+.field .run + .row { margin-top: 10px; }
+.field .guess { color: #fff; }
+.card { background: var(--card); border-radius: 28px; padding: 6px 18px; }
+.move, .daysum, .section a, .section .plain, .plan { border-top: 0; }
+.day { height: 38px; padding: 0 6px 10px; }
+.sheet > div > .card + .day { margin-top: 18px; }
+.badge { width: 38px; height: 38px; background: var(--c); color: var(--navy); box-shadow: none; }
+.badge .icon { stroke-width: 2; }
+.lead { font-weight: 600; font-size: 22px; } .lead .dim { font-weight: 400; }
+#view.enter > .field { animation: none; }
+.scroller { max-width: none !important; width: calc(100% + 2 * var(--pad)) !important; margin: 0 calc(-1 * var(--pad)) !important; }
+.due .move > button:first-child { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.due .card { padding: 6px 14px; } .due .move { gap: 10px; } .due .move small { font-size: 14px; }
+.due .move > button > span:not(:last-child) { flex: 1; min-width: 0; }
+
+/* --- Pulsanti --- */
+.chip { box-shadow: none; background: var(--bar); }
+.chip .icon { color: inherit; }
+.chip[aria-pressed=true] { background: #fff; color: var(--navy); box-shadow: none; }
+.sync { color: #fff; } .sync.warn { background: #fff; color: var(--navy); }
+.main { background: #fff; color: var(--navy); font-weight: 600; }
+.main:disabled { background: var(--deep); color: #BBD2FF; }
+.ghost { box-shadow: none; background: var(--deep); }
+.card .chip { background: var(--blue); }
+
+/* --- Dischi delle categorie --- */
+.orbs { height: clamp(260px, 43dvh, 400px); max-width: none; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)); }
+.orb { background: var(--deep); box-shadow: none; color: #fff; } .orb .icon { color: inherit; stroke-width: 1.9; }
+.orb.top1 { background: #fff; color: var(--navy); } .orb.top2 { background: var(--sky); color: var(--navy); } .orb.top3 { background: var(--mid); color: var(--navy); }
+.orb.empty { opacity: 1; color: var(--sky); }
+.orbs .orb { z-index: 1; } .orbs .orb.lead { z-index: 2; background: #fff; color: var(--navy); box-shadow: 0 0 0 6px var(--blue); }
+.ghost.g0, .ghost.g1 { position: absolute; left: 0; top: 0; height: auto; padding: 0; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 6px var(--blue); pointer-events: none; z-index: 0; }
+.ghost.g1 { background: var(--mid); box-shadow: none; }
+.orb[data-ring]::after { inset: -6px; background: conic-gradient(#fff var(--p), rgba(7,18,48,.28) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
+.orb[data-over]::after { background: var(--hot); }
+.orb.lead::after { display: none; }
+
+/* --- Le monete come barra --- */
+.run { --s: 32px; --track: var(--deep); display: block; position: relative; height: var(--s); border-radius: 99px; background: var(--track); margin-top: 6px; }
+.run i { position: absolute; top: 0; left: 0; height: 100%; width: var(--s); border-radius: 99px; transition: left .6s, width .6s; }
+.run i:nth-child(1) { width: max(0px, calc(var(--p) * (100% - var(--s)) + .2 * var(--s))); background: var(--mid); }
+.run i:nth-child(2) { left: max(0px, calc(var(--p) * (100% - var(--s)) - .4 * var(--s))); background: var(--sky); box-shadow: 0 0 0 calc(.09 * var(--s)) var(--track); }
+.run i:nth-child(3) { left: calc(var(--p) * (100% - var(--s))); background: #fff; box-shadow: 0 0 0 calc(.09 * var(--s)) var(--track); }
+.run { overflow: hidden; }
+.run.over i:nth-child(3) { background: var(--hot); }
+.bud .run { --s: 16px; --track: #1A2F69; margin: 0; }
+.used { cursor: pointer; padding-bottom: 14px; display: flex; flex-direction: column; gap: 6px; } .bud:has(.used) .move { min-height: 56px; }
+
+/* --- Tre quantità in fila, una sopra l'altra come le monete --- */
+.parts { height: 44px; border-radius: 22px; gap: 0; overflow: hidden; }
+.parts i { box-sizing: content-box; flex: 1 1 0; min-width: 22px; border-radius: 22px; position: relative; margin-right: -30px; padding-right: 30px; }
+.parts i + i { box-shadow: 0 0 0 5px var(--under, var(--card)); } .parts i:last-child { margin-right: 0; padding-right: 0; min-width: 44px; }
+.field .parts { --under: var(--blue); }
+.fisse { --c: #6FA0FF; } .spese { --c: #9AD0FF; } .restano { --c: #fff; }
+.field .hero .split { margin-top: 18px; }
+.sheet > section.split, .sheet > section:has(> .chart) { background: var(--card); border-radius: 28px; padding: 18px; margin-top: 0; margin-bottom: 0; }
+.stack { display: flex; flex: none !important; } .move > .stack .badge + .badge { margin-left: -14px; box-shadow: 0 0 0 3px var(--card); }
+.total { border: 0; margin: 0 auto; padding: 12px 18px; }
+
+/* --- Grafici --- */
+.plot { border-bottom: 0; }
+.plot .area { fill: #17377F; fill-opacity: 1; } .plot .line { stroke: var(--sky); stroke-width: 3.5; } .plot .grid { stroke: rgba(154,208,255,.1); }
+.plot .dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 4px var(--card); }
+.plot .tick { text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); }
+.field .chart { margin-top: 6px; } .field .year .stack { border-bottom: 0; display: block; } .field .year { gap: 5px; }
+.year i { left: 6%; right: 6%; background: var(--deep); border-radius: 8px; } .year .more { background: var(--sky); border-radius: 8px; } .year .now { background: #fff; border-radius: 8px; } .year .less { opacity: 1; border-radius: 8px; }
+.year .zero { background: rgba(255,255,255,.3); border-radius: 0; }
+
+/* --- Budget --- */
+.section .bud, .section .addit, .months > div { background: var(--card); border-radius: 28px; padding: 4px 18px; margin-top: 8px; }
+.section .addit { background: none; box-shadow: inset 0 0 0 2px var(--card); }
+.addit .badge { --c: var(--sky); }
+.editor { background: none; box-shadow: none; padding: 0 0 14px; margin: 0; }
+.step { box-shadow: none; background: var(--blue); color: #fff; } .step:active { background: var(--deep); }
+.editor .chip { background: #fff; color: var(--navy); font-weight: 500; }
+
+/* --- Icone: disco del colore della categoria, dentro bottoni e dischi --- */
+.chip .badge { width: 28px; height: 28px; margin-left: -6px; } .chip .badge .icon { width: 16px; height: 16px; }
+#entry .chips { gap: 6px; } #entry .chips .chip { padding: 0 11px; gap: 6px; } #entry .chips .badge { width: 26px; height: 26px; margin-left: -4px; }
+.orb .badge { width: 30px; height: 30px; color: var(--navy); } .orb .badge .icon { width: 18px; height: 18px; }
+.orb.small .badge { width: 22px; height: 22px; } .orb.small .badge .icon { width: 14px; height: 14px; }
+.orb.large .badge { width: 40px; height: 40px; } .orb.large .badge .icon { width: 23px; height: 23px; }
+.orbs.picking .orb[aria-pressed=true] { background: #fff; color: var(--navy); }
+
+/* --- Menu --- */
+#nav { background: linear-gradient(rgba(7,18,48,0), var(--bg) 50%); }
+#nav .tabs { background: var(--bar); box-shadow: none; } #nav .tabs [aria-current=page] { background: var(--blue); }
+.add { background: #fff; margin-left: 16px; box-shadow: 0 0 0 4px var(--bg), -9px 0 0 0 var(--sky), -9px 0 0 4px var(--bg), -18px 0 0 0 var(--mid); }
+.add::before, .add::after { background: var(--navy); height: 3px; border-radius: 2px; }
+
+/* --- Inserimento: tutto blu, con le monete che crescono --- */
+#entry { --dim: #E4EEFF; --line: rgba(255,255,255,.22); --bar: var(--deep); background: var(--blue); }
+#entry [type=date], #entry textarea { box-shadow: none; background: var(--deep); }
+#entry .preview { box-shadow: none; }
+#entry .preview i { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: var(--navy); }
+#entry .preview i:nth-child(1) { transform: translateX(-40%); background: var(--mid); }
+#entry .preview i:nth-child(2) { background: var(--sky); box-shadow: 0 0 0 13px var(--blue); }
+#entry .preview i:nth-child(3) { transform: translateX(40%); background: var(--c); box-shadow: 0 0 0 13px var(--blue); }
+#toast { background: #fff; color: var(--navy); box-shadow: none; font-weight: 500; } #toast button { color: var(--blue); }
+
+.welcome .field { flex: 1; justify-content: end; padding-bottom: 40px; }
+
+@media (min-width: 960px) {
+  #view { margin: 0 var(--side) 0 0; padding: 108px 24px 24px 24px; gap: 0; }
+  .field { border-radius: 40px; padding: 28px var(--pad) 32px; } .field > *, .sheet > * { max-width: none; }
+  .field > header:not(.keep) { display: none; }
+  .sheet { margin: 0; padding: 28px 0; }
+  .orbs { margin-top: 0; }
+  #nav { background: var(--bg); }
+  #nav .sync { background: var(--bar); }
+  #entry { margin: 16px 16px 16px 0; border: 0; border-radius: 40px; width: calc(var(--side) - 16px); }
+  #entry .figure { border-bottom: 0; }
+  .move:hover { background: none; }
+}
