@@ -26,31 +26,36 @@ export function createOrbs({ onTap = () => {} } = {}) {
     const b = button('', () => { if (o.moved) { o.moved = false; return; } navigator.vibrate?.(8); onTap(name); }, { class: 'orb', 'data-key': `sfera-${name}` });
     const o = { name, b, i, x: 0, y: 0, px: 0, py: 0, r: 0, placed: false, moved: false };
     b.style.setProperty('--c', look(name).color);
-    b.addEventListener('pointerdown', (e) => { o.moved = false; drag = { o, id: e.pointerId, x: e.clientX, y: e.clientY }; b.setPointerCapture(e.pointerId); });
+    b.addEventListener('pointerdown', (e) => {
+      if (drag) return; // un dito alla volta
+      // La sfera resta sotto il dito nel punto in cui l'hai presa.
+      o.moved = false; drag = { o, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - o.x, dy: e.clientY - o.y }; b.setPointerCapture(e.pointerId);
+    });
     b.addEventListener('pointermove', (e) => {
       if (drag?.id !== e.pointerId) return;
-      if (!o.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { o.moved = played = true; const box = el.getBoundingClientRect(); drag.left = box.left; drag.top = box.top; }
-      if (o.moved) { drag.tx = e.clientX - drag.left; drag.ty = e.clientY - drag.top; wake(); }
+      if (!o.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) o.moved = played = true;
+      if (o.moved) { drag.tx = e.clientX - drag.dx; drag.ty = e.clientY - drag.dy; wake(); }
     });
     const drop = (e) => { if (drag?.id === e.pointerId) drag = null; };
     b.addEventListener('pointerup', drop); b.addEventListener('pointercancel', (e) => { drop(e); o.moved = false; });
     return o;
   }
 
+  const held = (o) => drag?.o === o && o.moved; // quella sotto il dito: nessuna la sposta
   // Un passo di 1/60 di secondo. pull: quanto le sfere tendono al centro (solo mentre si dispongono, mai mentre giochi).
   function step(pull) {
     const list = [...orbs.values()], flat = clamp(H / W, 0.25, 1), keep = Math.exp(-(pull ? 5 : 9) * STEP);
     for (const o of list) {
       const vx = (o.x - o.px) * keep, vy = (o.y - o.py) * keep;
       o.px = o.x; o.py = o.y;
-      if (drag?.o === o && o.moved) { o.x += (drag.tx - o.x) * 0.35; o.y += (drag.ty - o.y) * 0.35; }
+      if (held(o)) { o.x = drag.tx; o.y = drag.ty; }
       else { o.x += vx + (W / 2 - o.x) * 32 * flat * pull * STEP * STEP; o.y += vy + (H / 2 - o.y) * 36 * pull * STEP * STEP; }
     }
     for (let n = 0; n < 5; n++) {
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], dx = b.x - a.x || 0.01, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, over = a.r + b.r + GAP - d;
         if (over <= 0) continue;
-        const ma = a.r * a.r, mb = b.r * b.r, k = over * 0.6 / d / (ma + mb);
+        const ma = held(a) ? 1e9 : a.r * a.r, mb = held(b) ? 1e9 : b.r * b.r, k = over * 0.6 / d / (ma + mb);
         a.x -= dx * k * mb; a.y -= dy * k * mb; b.x += dx * k * ma; b.y += dy * k * ma;
       }
       for (const o of list) { o.x = clamp(o.x, o.r + 4, W - o.r - 4); o.y = clamp(o.y, o.r + 4, H - o.r - 4); }

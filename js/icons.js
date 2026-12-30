@@ -8,14 +8,15 @@ const PATHS = {
   cup: 'M5 8h11v5.500a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9.500h1.300a2.400 2.400 0 0 1 0 4.800H16M8.500 2.800v2.400M12.500 2.800v2.400',
   star: 'm12 3.600 2.600 5.300 5.800.8-4.200 4.100 1 5.800L12 16.900l-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z',
   plane: 'M21 3 10.200 13.800M21 3l-6.800 18-4-7.200L3 9.800z',
-  gift: 'M4.500 11.500h15V20h-15zM3.500 7.800h17v3.700h-17zM12 7.800V20M12 7.800C9.200 7.800 7 6.900 7.500 5c.6-2 3.900-1.300 4.500 2.800M12 7.800c2.800 0 5-.9 4.500-2.800-.6-2-3.900-1.300-4.500 2.800',
+  gift: 'M4.500 11.500h15V20h-15zM3.500 7.800h17v3.700h-17zM12 7.800V20M12 7.800C9.200 7.800 7 6.900 7.5 5c.6-2 3.900-1.300 4.500 2.800M12 7.800c2.800 0 5-.9 4.500-2.800-.6-2-3.900-1.300-4.500 2.800',
   heart: 'M12 20C7 16.400 3.800 13 3.800 9.300A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.200 1.700C20.200 13 17 16.400 12 20z',
   spark: 'M12 3.500v17M3.500 12h17M6.200 6.200l11.600 11.600M17.800 6.200 6.200 17.800',
   home: 'M4 11 12 4l8 7M6 9.500V20h12V9.500M10 20v-5.500h4V20',
   shield: 'M12 3.500 5 6v5.500c0 4.300 3 7.300 7 9 4-1.700 7-4.700 7-9V6zM9 12l2.200 2.200L15.200 10',
   repeat: 'M4 11V9.500a3 3 0 0 1 3-3h12M16 3.500l3 3-3 3M20 13v1.500a3 3 0 0 1-3 3H5M8 20.500l-3-3 3-3',
   note: 'M3 6.500h18v11H3zM12 14.400a2.400 2.400 0 1 0 0-4.800 2.400 2.400 0 0 0 0 4.800zM6 9.500h.01M18 14.500h.01',
-  tag: 'M4 4h7.500L20 12.500 12.500 20 4 11.500zM8 8h.01',
+  refresh: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5v4h-4',
+  tag: 'M4 4h7.5L20 12.500 12.500 20 4 11.500zM8 8h.01',
 };
 const KNOWN = [
   [/^spesa|supermerc/, 'cart', '#6FE08C'], [/macchin|^auto|trasport|benzin/, 'car', '#4FB6FF'], [/cibo.*lavor|pranz|mensa/, 'cup', '#FFC05C'],
@@ -30,4 +31,5 @@ export function look(name) {
   if (known) return { icon: known[1], color: known[2] };
   return { icon: 'tag', color: SPARE[[...n].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7) % SPARE.length] };
 }
-export const icon = (name) => svg('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PATHS[look(name).icon] }));
+export const glyph = (key) => svg('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PATHS[key] }));
+export const icon = (name) => glyph(look(name).icon);

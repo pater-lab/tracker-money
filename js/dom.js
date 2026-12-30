@@ -20,3 +20,6 @@ export function svg(tag, attrs, ...children) {
 }
 export const button = (label, onclick, props = {}) => h('button', { type: 'button', onclick, ...props }, label);
 export const chip = (label, on, onclick) => button(label, onclick, { class: 'chip', 'aria-pressed': String(on) });
+
+// Quanto è largo un numero grande, in proporzione al carattere: così il CSS lo fa stare in una riga insieme a CHF.
+export const wide = (text) => [...text].reduce((w, c) => w + (/\d/.test(c) ? 0.58 : 0.3), 0).toFixed(2);

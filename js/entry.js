@@ -1,8 +1,10 @@
 // Inserimento e modifica di un movimento. Su telefono copre lo schermo, su PC è sempre a destra.
-import { h, button } from './dom.js';
+import { h, button, wide } from './dom.js';
 import { icon, look } from './icons.js';
 import { INCOME, SALARY } from './config.js';
 import { today, parseAmount, periodName, periodOpenedBy } from './calc.js';
+
+const phone = matchMedia('(max-width: 959px)');
 
 export function createEntry(form, { categories, onSave, onDelete, onClose }) {
   let e;
@@ -10,16 +12,21 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
 
   const set = (change) => { Object.assign(e, change); draw(); };
   const kinds = [['uscita', 'Spesa'], ['entrata', 'Entrata']].map(([tipo, label]) => {
-    const b = button(label, () => set({ tipo, categoria: tipo === 'entrata' ? SALARY : categories()[0] ?? 'Extra' }), { class: 'text' });
+    const b = button(label, () => { set({ tipo, categoria: tipo === 'entrata' ? SALARY : categories()[0] ?? 'Extra' }); if (!e.id) amount.focus(); }, { class: 'text' });
     return { tipo, b };
   });
   const amount = h('input', { class: 'sum', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Importo in CHF',
-    oninput: () => { type(amount.value); } });
+    enterkeyhint: 'done', oninput: () => { type(amount.value); },
+    onkeydown: (ev) => { if (ev.key === 'Enter' && phone.matches) { ev.preventDefault(); amount.blur(); } } }); // su telefono il tasto Fine chiude solo la tastiera
+  const figure = h('label', { class: 'figure' }, amount, h('i', { class: 'unit' }, 'CHF'));
   const under = h('p', { class: 'small dim' });
   // La sfera della categoria: cresce mentre scrivi l'importo.
   const ball = h('div', { class: 'orb preview' }), slot = h('div', { class: 'slot phone', 'aria-hidden': 'true' }, ball);
   const date = h('input', { type: 'date', 'aria-label': 'Data', required: true, onchange: () => set({ data: date.value && date.value <= today() ? date.value : e.data }) });
-  const note = h('input', { type: 'text', 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '200', autocomplete: 'off', oninput: () => { e.commento = note.value; } });
+  // La nota cresce con il testo, così si legge sempre tutta. Su PC Invio salva, Maiusc+Invio va a capo.
+  const note = h('textarea', { 'aria-label': 'Nota', placeholder: 'Nota', maxlength: '500', rows: '1', autocomplete: 'off', oninput: () => { e.commento = note.value; grow(); },
+    onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !phone.matches) { ev.preventDefault(); form.requestSubmit(); } } });
+  const grow = () => { note.style.height = 'auto'; note.style.height = `${note.scrollHeight}px`; };
   const chips = h('div', { class: 'chips' });
   const fixed = h('span', { class: 'text on' }, 'Spesa fissa');
   // Una fissa ancora da confermare si può saltare: resta segnata a zero per quel mese.
@@ -33,16 +40,10 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     if (/^\d{0,6}(\.\d{0,2})?$/.test(text)) e.importo = text;
     draw();
   }
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '←'].map((k) => button(k, () => {
-    type(k === '←' ? e.importo.slice(0, -1) : k === ',' ? (e.importo.includes('.') ? e.importo : `${e.importo || '0'}.`) : e.importo + k);
-    navigator.vibrate?.(6);
-  }, { 'aria-label': k === '←' ? 'Cancella' : k === ',' ? 'Virgola' : k }));
 
   form.append(
     h('div', { class: 'row' }, h('div', { class: 'kind', role: 'group', 'aria-label': 'Tipo' }, kinds.map((k) => k.b), fixed), close),
-    h('div', {}, amount, under), slot,
-    h('div', { class: 'when' }, date, note), chips,
-    h('div', { class: 'keys phone' }, keys),
+    figure, h('div', { class: 'row' }, under, date), slot, chips, note,
     h('div', { class: 'actions' }, remove, save));
 
   const value = () => parseAmount(e.importo.replace(/\.$/, ''));
@@ -57,10 +58,11 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     kinds.forEach(({ tipo, b }) => { b.hidden = isFixed; b.setAttribute('aria-pressed', String(tipo === e.tipo)); });
     fixed.hidden = !isFixed; chips.hidden = isFixed;
     if (amount.value !== e.importo) amount.value = e.importo;
-    amount.classList.toggle('long', e.importo.length > 6);
-    under.textContent = `CHF · ${e.tipo === 'entrata' && e.categoria === SALARY ? `apre ${periodName(periodOpenedBy(e.data)).toLowerCase()}` : e.categoria}`;
+    figure.style.setProperty('--w', wide(e.importo || '0'));
+    under.textContent = e.tipo === 'entrata' && e.categoria === SALARY ? `Apre ${periodName(periodOpenedBy(e.data)).toLowerCase()}` : e.categoria;
     date.max = today(); date.value = e.data;
     if (note.value !== e.commento) note.value = e.commento;
+    grow();
     const names = e.tipo === 'entrata' ? INCOME : categories();
     chips.replaceChildren(...[...names, ...(names.includes(e.categoria) ? [] : [e.categoria])].map((n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(n === e.categoria), style: { '--c': look(n).color }, onclick: () => set({ categoria: n }) }, icon(n), n)));
     if (ball.dataset.name !== e.categoria) { ball.dataset.name = e.categoria; ball.replaceChildren(icon(e.categoria)); }
@@ -80,8 +82,7 @@ export function createEntry(form, { categories, onSave, onDelete, onClose }) {
     reset(cat, tipo) { e = blank(cat); if (tipo === 'entrata') Object.assign(e, { tipo, categoria: SALARY }); draw(); },
     load(m) { e = { ...m, importo: m.importo ? String(m.importo) : '' }; draw(); },
     refresh() { if (!e.id && e.tipo === 'uscita' && !categories().includes(e.categoria)) e.categoria = categories()[0] ?? 'Extra'; draw(); },
-    // Su telefono si usa il tastierino dell'app, non quello di Android.
-    setKeypad(on) { amount.readOnly = on; amount.inputMode = on ? 'none' : 'decimal'; },
+    focus() { amount.focus(); },
     get dirty() { return Boolean(e.id || e.importo || e.commento); },
   };
 }

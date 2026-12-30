@@ -1,5 +1,5 @@
 // Le schermate. Ognuna riceve i dati già calcolati e restituisce elementi; nessuna modifica i dati da sola.
-import { h, button } from './dom.js';
+import { h, button, wide } from './dom.js';
 import { icon, look } from './icons.js';
 import { spendChart } from './chart.js';
 import { money, sum, dayLabel, longDate, periodName, periodYear, today, totals } from './calc.js';
@@ -10,9 +10,14 @@ const bar = (ratio, over) => h('span', { class: 'bar' }, h('i', { class: over ? 
 const badge = (name) => h('i', { class: 'badge', style: { '--c': look(name).color } }, icon(name));
 const pill = (name, on, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick, ...(name && !(name in KINDS) && { style: { '--c': look(name).color } }) }, name && !(name in KINDS) ? icon(name) : null, name ?? 'Tutti');
 const chf = (n) => [money(n), h('i', { class: 'cur' }, 'CHF')];
+const big = (n, attrs = {}) => h('div', { class: 'big', style: { '--w': wide(money(n)) } }, h('span', attrs, money(n)), h('i', { class: 'unit' }, 'CHF'));
 const title = (text, ...rest) => h('header', {}, h('h1', { class: 'where' }, text), ...rest);
 export const label = (key) => `${periodName(key)} ${periodYear(key)}`;
 export const daysText = (S) => (S.daysLeft > 1 ? `${S.daysLeft} giorni allo stipendio` : S.daysLeft === 1 ? 'Domani lo stipendio' : 'Stipendio atteso');
+// Un movimento con una nota si apre a tendina: nota intera e Modifica. Senza nota si va subito alla modifica.
+const opens = (m, ui, act) => ({ onclick: () => (m.commento ? act.note(m.id) : act.edit(m)), ...(m.commento && { 'aria-expanded': String(ui.note === m.id) }) });
+const noteBox = (m, ui, act) => (m.commento && ui.note === m.id ? h('div', { class: 'note' }, h('p', {}, m.commento), button('Modifica', () => act.edit(m), { class: 'chip' })) : null);
+const newest = (a, b) => (a.modificato < b.modificato ? 1 : -1);
 const lead = (strong, soft, onclick) => h(onclick ? 'button' : 'p', { class: 'lead', ...(onclick && { type: 'button', onclick }) }, strong, ' ', h('br', { class: 'phone' }), h('span', { class: 'dim' }, soft));
 
 export function welcome(ui, act) {
@@ -23,12 +28,11 @@ export function welcome(ui, act) {
 
 export function mese(S, ui, act) {
   const sel = S.cats.find((c) => c.name === ui.selected), hasBudget = S.budget > 0;
-  const [top, value, under] = sel ? (sel.budget ? [sel.name, sel.left, `di ${money(sel.budget)} CHF`] : [sel.name, sel.spent, 'CHF'])
-    : hasBudget ? [S.left < 0 ? 'Oltre il budget' : 'Restano', S.left, `di ${money(S.budget)} CHF`] : ['Spesi', S.spent, `CHF dal ${longDate(S.start)}`];
-  const text = money(value);
+  const [top, value, under] = sel ? (sel.budget ? [sel.name, sel.left, `di ${money(sel.budget)} CHF`] : [sel.name, sel.spent, `spesi dal ${longDate(S.start)}`])
+    : hasBudget ? [S.left < 0 ? 'Oltre il budget' : 'Restano', S.left, `di ${money(S.budget)} CHF`] : ['Spesi', S.spent, `dal ${longDate(S.start)}`];
   return [
     title(label(S.current), h('span', { class: 'small dim' }, daysText(S))),
-    h('div', {}, h('div', { class: 'row small dim' }, h('span', {}, top), act.syncButton('phone')), h('div', { class: `big${text.length > 6 ? ' long' : ''}`, 'data-value': String(value) }, text), h('span', { class: 'small dim' }, under)),
+    h('div', {}, h('div', { class: 'row small dim' }, h('span', {}, top), act.syncButton('phone')), big(value, { 'data-value': String(value) }), h('span', { class: 'small dim' }, under)),
     ui.orbs,
     sel ? lead(sel.moves === 1 ? 'Vedi il movimento' : sel.moves ? `Vedi i ${sel.moves} movimenti` : 'Ancora nessuna spesa', sel.moves ? `di ${sel.name}.` : `in ${sel.name}.`, sel.moves ? () => act.showCategory(sel.name) : null)
       : !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
@@ -64,15 +68,19 @@ export function movimenti(S, ui, act) {
       due.items.map((c) => h('div', { class: 'move' },
         h('button', { type: 'button', 'aria-label': `Cambia o salta ${c.nome}`, onclick: () => act.editFixed(c, due) }, badge(c.nome), h('span', {}, c.nome, h('small', {}, 'Cambia o salta')), h('span', {}, c.budget ? chf(c.budget) : '')),
         button('Pagata', () => act.payFixed(c, due), { class: 'chip', 'aria-label': `Pagata ${c.nome}` })))) : null,
-    // Dentro una categoria il nome si sa già: al suo posto il giorno, scritto una volta sola, e la nota.
-    one ? h('div', { class: 'plainlist' }, [...rows].sort((a, b) => (a.data === b.data ? (a.modificato < b.modificato ? 1 : -1) : a.data < b.data ? 1 : -1)).map((m, i, list) => { const same = list[i - 1]?.data === m.data; return h('button', { type: 'button', class: `move${same ? ' same' : ''}`, 'aria-label': `${dayLabel(m.data, now)}, ${m.commento ? `${m.commento}, ` : ''}${money(m.importo)} franchi`, onclick: () => act.edit(m) },
-      h('span', { class: 'when' }, same ? '' : dayLabel(m.data, now)), h('span', { class: 'dim' }, m.commento), h('span', {}, chf(m.importo))); }), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
+    // Dentro una categoria il nome si sa già: al suo posto il giorno, scritto una volta sola. Con più spese, accanto c'è il totale del giorno.
+    one ? h('div', { class: 'plainlist' }, days.map((d) => {
+      const list = rows.filter((m) => m.data === d).sort(newest), many = list.length > 1, name = dayLabel(d, now);
+      return [many ? h('div', { class: 'daysum' }, h('span', {}, name), h('span', {}, chf(totals(list).spent))) : null,
+        list.map((m) => [h('button', { type: 'button', class: `move${many ? ' same' : ''}`, 'aria-label': `${name}, ${m.commento ? `${m.commento}, ` : ''}${money(m.importo)} franchi`, ...opens(m, ui, act) },
+          many ? null : h('span', { class: 'when' }, name), h('span', { class: 'dim' }, m.commento), h('span', {}, chf(m.importo))), noteBox(m, ui, act)])];
+    }).flat(3), rows.length ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.'))
     : h('div', {}, days.map((d) => {
-      const list = rows.filter((m) => m.data === d).sort((a, b) => (a.modificato < b.modificato ? 1 : -1)), day = totals(list), spent = sum([day.spent, day.fixed]);
+      const list = rows.filter((m) => m.data === d).sort(newest), day = totals(list), spent = sum([day.spent, day.fixed]);
       return [h('div', { class: 'day small dim' }, h('span', {}, dayLabel(d, now)), h('span', {}, spent ? chf(spent) : '')),
-        list.map((m) => h('button', { type: 'button', class: 'move', onclick: () => act.edit(m) }, badge(m.categoria), h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
-          h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? [m.tipo === 'entrata' ? '+' : '', chf(m.importo)].flat() : 'Saltata')))];
-    }).flat(2), rows.length || due ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
+        list.map((m) => [h('button', { type: 'button', class: 'move', ...opens(m, ui, act) }, badge(m.categoria), h('span', {}, m.categoria, m.commento ? h('small', {}, m.commento) : null),
+          h('span', { class: m.tipo === 'entrata' ? 'in' : m.importo ? '' : 'dim' }, m.importo ? [m.tipo === 'entrata' ? '+' : '', chf(m.importo)].flat() : 'Saltata')), noteBox(m, ui, act)])];
+    }).flat(3), rows.length || due ? null : h('p', { class: 'dim', style: { padding: '24px 0' } }, 'Nessun movimento qui.')),
   ];
 }
 
@@ -83,8 +91,8 @@ export function andamento(S, ui, act) {
   return [
     title('Andamento', button('Storico', () => act.go('storico'), { class: 'text' })),
     !S.income ? lead('Registra lo stipendio', 'per vedere quanto metti da parte.', act.addSalary)
-      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `${S.early ? 'Se rispetti il budget' : 'Di questo passo'} metti da parte`), h('div', { class: 'big' }, money(Math.round(S.forecast))),
-        h('p', { class: 'small dim' }, 'CHF · ', S.early ? 'tra qualche giorno vedrai la stima sul tuo ritmo' : !S.budget ? 'imposta il budget per avere un confronto' : !gap ? 'in linea con il budget' : `${money(Math.abs(gap))} in ${gap < 0 ? 'meno' : 'più'} del previsto`)),
+      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, `${S.early ? 'Se rispetti il budget' : 'Di questo passo'} metti da parte`), big(Math.round(S.forecast)),
+        h('p', { class: 'small dim' }, S.early ? 'Tra qualche giorno vedrai la stima sul tuo ritmo' : !S.budget ? 'Imposta il budget per avere un confronto' : !gap ? 'In linea con il budget' : `${money(Math.abs(gap))} CHF in ${gap < 0 ? 'meno' : 'più'} del previsto`)),
     h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
     h('section', { class: 'split' }, h('div', { class: 'row' }, h('h2', {}, 'Dove vanno le entrate'), h('span', { class: 'small dim' }, `${money(S.income)} CHF`)), h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([n, v]) => h('i', { class: n.toLowerCase(), style: { flexGrow: String(v) } }))),
       h('div', { class: 'keys3' }, parts.map(([n, v]) => h('div', { class: n.toLowerCase() }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)), S.income ? h('span', { class: 'small dim' }, `${Math.round(v / S.income * 100)}%`) : null)))),
@@ -101,7 +109,7 @@ export function storico(S, ui, act) {
   if (!years.length) return [head, lead('Ancora nessun mese chiuso.', 'Compariranno qui, uno dopo l’altro.')];
   return [head,
     h('div', { class: 'row', style: { justifyContent: 'start', gap: '24px' } }, years.map((y) => button(String(y), () => act.year(y), { class: 'text', 'aria-pressed': String(y === year) }))),
-    h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), h('div', { class: 'big long' }, money(sum(list.map((p) => p.saved)))),
+    h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), big(sum(list.map((p) => p.saved))),
       h('span', { class: 'small dim' }, `Entrate ${money(sum(list.map((p) => p.income)))}, uscite ${money(sum(list.map((p) => p.spent + p.fixed)))}`)),
     h('div', { class: 'months' }, list.map((p) => h('div', {}, h('button', { type: 'button', class: 'cat', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
       h('span', { class: 'row' }, h('span', {}, periodName(p.key)), h('b', {}, chf(p.saved))),

@@ -5,6 +5,7 @@ import { sync, forgetSheet } from './sync.js';
 import { loadGoogle, hasToken, forgetToken } from './auth.js';
 import { summarize, today, money, parseAmount, inOrder } from './calc.js';
 import { createOrbs } from './orbs.js';
+import { glyph } from './icons.js';
 import { createEntry } from './entry.js';
 import { readFile, planImport } from './import.js';
 import { h, button } from './dom.js';
@@ -12,7 +13,7 @@ import { h, button } from './dom.js';
 const $ = (id) => document.getElementById(id);
 const wide = matchMedia('(min-width: 960px)');
 const orbs = createOrbs({ onTap: (name) => act.select(name) }), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false, draft: null };
+const ui = { orbs: orbs.el, busy: false, selected: null, filter: null, period: null, bar: null, year: null, open: null, leaving: false, draft: null, note: null };
 const SCREENS = { '': 'mese', movimenti: 'movimenti', andamento: 'andamento', storico: 'storico', budget: 'budget' };
 const TABS = [['', 'Mese'], ['movimenti', 'Movimenti'], ['andamento', 'Andamento'], ['storico', 'Storico', 'wide'], ['budget', 'Budget', 'wide']];
 
@@ -65,7 +66,10 @@ async function send({ loud = false, tap = true } = {}) {
 }
 function syncButton(extra = '') {
   const n = store.pendingCount();
-  return button(ui.busy ? 'Aggiorno…' : n ? `Invia ${n}` : 'Aggiorna', () => send({ loud: true }), { class: `text ${extra}${n && !ui.busy ? ' warn' : ''}`, disabled: ui.busy });
+  // Aggiorna i dati e, se c'è, prende anche la versione nuova dell'app.
+  const b = button(ui.busy ? 'Aggiorno…' : n ? `Invia ${n}` : 'Aggiorna', () => { checkUpdate(); send({ loud: true }); }, { class: `chip sync ${extra}${n && !ui.busy ? ' warn' : ''}${ui.busy ? ' busy' : ''}`, disabled: ui.busy });
+  b.prepend(glyph('refresh'));
+  return b;
 }
 
 // --- Fisse. L'id dice quale fissa e quale mese: confermarla da due dispositivi non crea doppioni.
@@ -93,7 +97,11 @@ const entry = createEntry($('entry'), {
   },
   onClose: () => closeEntry(),
 });
-function openEntry() { if (!wide.matches) { $('toast').replaceChildren(); openedHere = true; go('nuova'); } }
+// typing: apre subito la tastiera sull'importo. Android lo permette solo dentro il tocco, per questo si disegna senza aspettare.
+function openEntry(typing = false) {
+  if (!wide.matches) { $('toast').replaceChildren(); openedHere = true; go('nuova'); draw(); }
+  if (typing) entry.focus();
+}
 function closeEntry() {
   entry.reset();
   if (route() !== 'nuova') return;
@@ -104,8 +112,8 @@ const act = {
   go, syncButton, sync: () => send({ loud: true }),
   select: (n) => { if (!linked()) return; ui.selected = ui.selected === n ? null : n; schedule(); },
   showCategory: (n) => { ui.period = null; ui.filter = n; go('movimenti'); },
-  add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(); },
-  addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(); if (wide.matches) $('entry').querySelector('.sum').focus(); },
+  add: () => { entry.reset(names().includes(ui.selected ?? ui.filter) ? ui.selected ?? ui.filter : undefined); openEntry(true); },
+  addSalary: () => { entry.reset(undefined, 'entrata'); openEntry(true); },
   edit: (m) => { entry.load(m); openEntry(); },
   payFixed(c, due) {
     if (!c.budget) return act.editFixed(c, due); // senza importo previsto: prima va scritto
@@ -114,7 +122,8 @@ const act = {
   },
   editFixed: (c, due) => { entry.load({ ...fixedRow(c, due), fresh: true }); openEntry(); },
   showDue: (key) => { ui.period = key; ui.filter = null; go('movimenti'); },
-  filter: (n) => { ui.filter = n; schedule(); },
+  note: (id) => { ui.note = ui.note === id ? null : id; schedule(); },
+  filter: (n) => { ui.filter = n; ui.note = null; schedule(); },
   period: (k) => { ui.period = k; schedule(); },
   bar: (k) => { ui.bar = k; schedule(); },
   year: (y) => { ui.year = y; ui.open = null; schedule(); },
@@ -191,7 +200,7 @@ function draw() {
   const at = route(), entering = at === 'nuova' && linked() && !wide.matches;
   const next = at in SCREENS ? at : at === 'nuova' ? screen : '';
   const changed = next !== screen; screen = next;
-  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; }
+  if (changed) { ui.selected = null; ui.leaving = false; ui.plan = null; ui.draft = null; ui.note = null; }
 
   Object.assign(ui, { pending: store.pendingCount(), sheetUrl: linked() ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(store.state.sheetId)}` : null });
   const categories = inOrder(store.alive('categorie'));
@@ -216,12 +225,11 @@ function draw() {
   $('entry').classList.toggle('open', entering);
   $('view').inert = $('nav').inert = entering;
   document.documentElement.style.overflow = entering ? 'hidden' : '';
-  entry.setKeypad(!wide.matches);
   entry.refresh();
   if (changed) scrollTo(0, 0);
   const row = $('view').querySelector('.scroller'), chosen = row?.querySelector('[aria-pressed=true]');
   if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
-  if (orbs.el.isConnected) orbs.update(linked() ? S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null })) : SAMPLE, ui.selected);
+  if (orbs.el.isConnected && !entering) orbs.update(linked() ? S.cats.map((c) => ({ name: c.name, value: c.spent, text: money(Math.round(c.spent)), ratio: c.budget ? c.spent / c.budget : null })) : SAMPLE, ui.selected);
   countUp();
   renew();
 }

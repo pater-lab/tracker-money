@@ -7,7 +7,7 @@ const low = (s) => s.toLowerCase(), isSalary = (m) => m.tipo === 'entrata' && m.
 
 export function readFile(text) {
   let file; try { file = JSON.parse(text); } catch { file = null; }
-  const str = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
+  const str = (v) => (typeof v === 'string' ? v.trim().slice(0, 500) : '');
   const movimenti = file?.movimenti?.map?.((m) => ({ id: str(m.id), data: str(m.data), tipo: str(m.tipo), categoria: str(m.categoria), importo: parseAmount(m.importo), commento: str(m.commento) }));
   const categorie = (file?.categorie ?? []).map?.((c) => ({ nome: str(c.nome), tipo: c.tipo === 'fissa' ? 'fissa' : 'variabile', budget: parseAmount(c.budget ?? 0) }));
   const good = movimenti?.length && categorie && categorie.every((c) => c.nome && c.budget >= 0)

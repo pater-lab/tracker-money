@@ -23,7 +23,7 @@ async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 
     const phone = viewport !== WIDE, f = p.locator('#entry');
     if (phone) await p.getByRole('button', { name: 'Aggiungi movimento' }).click();
     if (kind) await f.getByRole('button', { name: kind, exact: true }).click();
-    if (phone) for (const k of amount) await f.getByRole('button', { name: k === ',' ? 'Virgola' : k, exact: true }).click();
+    if (phone) { assert.ok(await f.locator('.sum').evaluate((n) => n === document.activeElement || n.value !== ''), 'tastiera già sull’importo'); await f.locator('.sum').focus(); await p.keyboard.type(amount); await p.keyboard.press('Enter'); assert.ok(await f.isVisible(), 'Fine non salva'); }
     else await f.locator('.sum').fill(amount);
     if (cat) await f.locator('.chips').getByRole('button', { name: cat, exact: true }).click();
     if (note) await f.getByLabel('Nota').fill(note);
@@ -33,8 +33,8 @@ async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 
     await p.idle();
   };
   p.tab = (n) => p.locator('#nav').getByRole('button', { name: n, exact: true }).click();
-  p.big = () => p.locator('#view .big').innerText();
-  p.shot = (n) => shots && p.waitForTimeout(2800).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
+  p.big = () => p.locator('#view .big > span').innerText();
+  p.shot = (n) => shots && p.waitForTimeout(900).then(() => p.screenshot({ path: `${shots}/${n}.png` }));
   return p;
 }
 const rows = (g) => g.tab(101).slice(1).filter((r) => r[7] !== 'sì').map((r) => [r[0], r[1], r[2], r[3], r[4]]);
@@ -99,7 +99,7 @@ try {
     await phone.tab('Movimenti'); await phone.shot('5-movimenti');
     await phone.getByRole('button', { name: /Trasporti.*12\.50/ }).click();
     await phone.shot('6-modifica');
-    await phone.locator('#entry').getByRole('button', { name: 'Cancella' }).click(); // 12.50 mostrato come 12.5
+    await phone.locator('#entry .sum').focus(); await phone.keyboard.press('End'); await phone.keyboard.press('Backspace'); // 12.50 mostrato come 12.5
     await phone.locator('#entry').getByRole('button', { name: 'Salva modifica' }).click(); await phone.idle();
     await phone.has('Modificata · Trasporti 12'); eq(rows(g).at(-1)[3], 12); eq(rows(g).length, 4, 'nessuna riga in più');
     await phone.getByRole('button', { name: /Trasporti.*12/ }).last().click();
@@ -122,7 +122,7 @@ try {
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle(); await pc.tab('Movimenti');
     await phone.context().setOffline(true); await phone.tab('Movimenti');
     await phone.clock.setFixedTime(new Date('2026-12-30T17:00:00')); await pc.clock.setFixedTime(new Date('2026-12-30T17:30:00'));
-    const edit = async (p, v) => { await p.getByRole('button', { name: /Salute\s*30/ }).click(); const s = p.locator('#entry .sum'); if (p === pc) await s.fill(v); else { for (let i = 0; i < 2; i++) await p.locator('#entry').getByRole('button', { name: 'Cancella' }).click(); for (const k of v) await p.locator('#entry').getByRole('button', { name: k, exact: true }).click(); } await p.getByRole('button', { name: 'Salva modifica' }).click(); await p.idle(); };
+    const edit = async (p, v) => { await p.getByRole('button', { name: /Salute\s*30/ }).click(); const s = p.locator('#entry .sum'); await s.fill(v); await p.getByRole('button', { name: 'Salva modifica' }).click(); await p.idle(); };
     await edit(phone, '31'); await edit(pc, '33');
     await phone.context().setOffline(false); await phone.tab('Mese'); await phone.getByRole('button', { name: 'Invia 1' }).first().click(); await phone.idle();
     await phone.tab('Movimenti'); await phone.getByRole('button', { name: /Salute\s*33/ }).waitFor();
@@ -140,11 +140,22 @@ try {
     eq(await phone.locator('.orb[aria-pressed=true]').count(), 1); await phone.getByRole('button', { name: /^Vedi i \d+ movimenti/ }).click();
     const list = phone.locator('.plainlist .move'), n = rows(g).filter((r) => r[2] === 'Salute').length; await list.first().waitFor(); eq(await list.count(), n);
     assert.ok(!/Salute/.test(await phone.locator('.plainlist').innerText())); eq((await phone.locator('.plainlist').innerText()).match(/Oggi/g).length, 1, 'il giorno una volta sola');
-    await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
+    const total = rows(g).filter((r) => r[2] === 'Salute').reduce((t, r) => t + r[3], 0); if (n > 1) assert.match((await phone.locator('.daysum').first().innerText()).replace(/\s+/g, ' '), new RegExp(`^Oggi ?${total.toFixed(2).replace(/\.00$/, '')} ?CHF$`), 'totale del giorno'); await phone.has(`in ${n} spese, in media`); await phone.locator('.scroller').getByRole('button', { name: 'Tutti' }).click();
     const m = await device(g, { motion: true, time: '2026-12-30T18:00:00' }); all.push(m); await m.login(); await m.waitForTimeout(600);
     const at = () => m.evaluate(() => [...document.querySelectorAll('.orb')].map((o) => o.style.transform).join()), still = await at(); await m.waitForTimeout(400); eq(await at(), still, 'ferme'); await m.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { gamma: 30, beta: 80 }))); await m.locator('.orbs').getByRole('button', { name: /^Salute, / }).click(); await m.waitForTimeout(300); eq(await at(), still, 'ferme anche quando inclini o tocchi'); await m.locator('.orb[aria-pressed=true]').click(); await m.waitForTimeout(100);
-    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 330, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
-    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
+    const box = await m.locator('.orbs .orb').first().boundingBox(); await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await m.mouse.down(); await m.mouse.move(200, 330, { steps: 6 }); await m.waitForTimeout(150); assert.notEqual(await at(), still); { const now = await m.locator('.orbs .orb').first().boundingBox(); assert.ok(Math.hypot(now.x + now.width / 2 - 200, now.y + now.height / 2 - 330) < 3, 'segue il dito'); } await m.mouse.up(); await m.waitForTimeout(900); const left = await at(); assert.notEqual(left, still, 'restano dove le lasci'); await m.waitForTimeout(400); eq(await at(), left, 'e si fermano');
+    eq(await m.locator('.orb[aria-pressed=true]').count(), 0, 'trascinare non seleziona'); { const t = await m.context().newCDPSession(m), b = await m.locator('.orbs .orb').first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, touch = (type, dy) => t.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] });
+      await touch('touchStart', 0); for (let i = 1; i <= 8; i++) { await touch('touchMove', -i * 5); await m.waitForTimeout(16); } await touch('touchEnd'); eq(await m.evaluate(() => scrollY), 0, 'trascinare una sfera non muove la pagina'); eq(await m.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'tirare giù non ricarica'); } eq(await m.big(), await phone.tab('Mese').then(() => phone.big()));
+  });
+  await test('nota: si apre a tendina, si legge tutta e si modifica', async () => {
+    const long = `Cena con tutti, ${'una nota lunga che nella lista non ci sta '.repeat(4)}fine nota`; await phone.add('12', 'Salute', { note: long }); await phone.tab('Movimenti');
+    const row = phone.locator('.move[aria-expanded]').filter({ hasText: 'Cena con tutti' }); eq(await row.getAttribute('aria-expanded'), 'false'); eq(await phone.locator('.note').count(), 0); await row.click();
+    eq(await phone.locator('.note p').innerText(), long); assert.ok(!(await phone.locator('#entry').isVisible())); await phone.shot('17-nota');
+    await phone.locator('.note').getByRole('button', { name: 'Modifica' }).click(); const field = phone.getByLabel('Nota'); eq(await field.inputValue(), long);
+    assert.ok(await field.evaluate((n) => n.scrollHeight <= n.clientHeight + 1 && n.clientHeight > 90), 'il campo mostra tutta la nota'); await phone.waitForTimeout(100); await phone.shot('18-nota-modifica');
+    await phone.locator('#entry').getByRole('button', { name: 'Elimina' }).click(); await phone.waitForFunction(() => !document.querySelector('#entry.open')); await phone.idle(); eq(await phone.locator('.move').filter({ hasText: 'Cena con tutti' }).count(), 0);
+    await phone.locator('.move:not([aria-expanded])').last().click(); await phone.locator('#entry .sum').waitFor(); await phone.setViewportSize({ width: 412, height: 480 }); await phone.waitForTimeout(100); // tastiera aperta
+    const save = await phone.locator('#entry .actions').boundingBox(); assert.ok(save.y + save.height <= 480, 'Salva resta in vista'); await phone.shot('19-tastiera'); await phone.setViewportSize(PHONE); await phone.locator('#entry').getByRole('button', { name: 'Chiudi' }).click();
   });
   await test('andamento e storico', async () => {
     await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.has('Spese giorno per giorno');
@@ -175,7 +186,7 @@ try {
     await phone.context().setOffline(false); await phone.waitForFunction(() => !/Aggiorno/.test(document.body.innerText)); await phone.tab('Mese'); await phone.getByRole('button', { name: /^(Invia|Aggiorna)/ }).first().click(); await phone.idle();
     eq(fixed(), [['Affitto', 1400]]);
     await phone.tab('Movimenti'); await phone.getByRole('button', { name: 'Cambia o salta Telefono' }).click(); await phone.has('Spesa fissa'); await phone.shot('15-fissa-modifica');
-    await f(phone).getByRole('button', { name: '5', exact: true }).click(); await f(phone).getByRole('button', { name: 'Conferma' }).click(); await phone.idle();
+    await f(phone).locator('.sum').fill('505'); await f(phone).getByRole('button', { name: 'Conferma' }).click(); await phone.idle();
     await phone.getByRole('button', { name: 'Pagata Palestra' }).click(); await f(phone).getByRole('button', { name: 'Salta' }).click(); await phone.idle(); await phone.has('Saltata · Palestra');
     eq(fixed(), [['Affitto', 1400], ['Telefono', 505], ['Palestra', 0]]);
     assert.ok(!(await phone.locator('.due').count())); await phone.has('più 1’905 CHF di fisse'); await phone.shot('16-fisse-fatte');
@@ -233,7 +244,7 @@ try {
     await pick(file); await p.has('2 spese'); await p.has('16 dicembre, 4’000 CHF'); await p.has('non ripetuti: 1'); await p.shot('17-import');
     await p.getByRole('button', { name: 'Importa', exact: true }).click(); await p.idle(); await p.has('Import fatto');
     eq(rows(g5).map((r) => [r[0], r[2], r[3]]), [[46371, 'Stipendio', 6000], [46374, 'Cibo fuori', 20], [46374, 'Cibo fuori', 20], [46375, 'Auto', 48.77]]);
-    eq(await p.big(), '88.77'); await p.has('CHF dal 15 dicembre'); await p.has('Una spesa fissa da confermare');
+    eq(await p.big(), '88.77'); await p.has('dal 15 dicembre'); await p.has('Una spesa fissa da confermare');
     const names = () => g5.tab(102).slice(1).filter((r) => r[5] !== 'sì').map((r) => r[0]).sort(); eq(names(), ['Affitto', 'Auto', 'Cibo fuori', 'Extra', 'Salute', 'Spesa']);
     await p.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await p.waitForTimeout(50); await p.idle();
     eq([rows(g5).map((r) => r[3]), names().length], [[4000, 20], 6]);
@@ -242,7 +253,7 @@ try {
   await test('versione nuova: arriva da sola, mai mentre si scrive', async () => {
     const p = await device(fakeGoogle(), { sw: 'allow' }); all.push(p); await p.login(); await p.waitForFunction(() => navigator.serviceWorker.controller);
     await p.reload(); await p.locator('.big').waitFor(); await p.evaluate(() => { window.vecchia = true; });
-    await p.getByRole('button', { name: 'Aggiungi movimento' }).click(); await p.locator('#entry').getByRole('button', { name: '7', exact: true }).click();
+    await p.getByRole('button', { name: 'Aggiungi movimento' }).click(); await p.keyboard.type('7');
     site.change['sw.js'] = (await readFile(new URL('../sw.js', import.meta.url), 'utf8')).replace("VERSION = 'spese-", "VERSION = 'spese-nuova-");
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(async () => (await caches.keys()).join().includes('nuova') && !(await navigator.serviceWorker.getRegistration()).installing); await p.waitForTimeout(500);
     eq(await p.evaluate(() => [window.vecchia, document.querySelector('.sum').value]), [true, '7']);
@@ -252,7 +263,7 @@ try {
     for (const viewport of [{ width: 360, height: 616 }, { width: 393, height: 780 }, { width: 960, height: 640 }]) {
       const g4 = fakeGoogle(), p = await device(g4, { viewport }); all.push(p); await p.login();
       if (viewport.width < 960) await p.getByRole('button', { name: 'Aggiungi movimento' }).click();
-      await p.locator('#entry button[type=submit]').waitFor(); const box = await p.locator('#entry button[type=submit]').boundingBox(); assert.ok(box.y + box.height <= viewport.height, `Salva a ${box.y + box.height}`);
+      await p.locator('#entry button[type=submit]').waitFor(); await p.locator('.sum').fill('123456.78'); { const r = await p.locator('.figure .unit').boundingBox(), l = await p.locator('.sum').evaluate((n) => n.scrollWidth <= n.clientWidth + 4); assert.ok(l && r.x + r.width <= viewport.width - 16, `importo lungo e CHF su una riga a ${viewport.width}`); } const box = await p.locator('#entry button[type=submit]').boundingBox(); assert.ok(box.y + box.height <= viewport.height, `Salva a ${box.y + box.height}`);
       eq(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await p.shot(`11-${viewport.width}`);
     }
   });
