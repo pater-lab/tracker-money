@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as views from './views.js';
 import { sync, forgetSheet } from './sync.js';
 import { loadGoogle, hasToken, forgetToken } from './auth.js';
-import { summarize, today, money, parseAmount, periodName } from './calc.js';
+import { summarize, today, money, parseAmount } from './calc.js';
 import { createBeam, drawFlow } from './fibre.js';
 import { createEntry } from './entry.js';
 import { readFile, planImport } from './import.js';
@@ -21,6 +21,12 @@ const route = () => location.hash.slice(1);
 const go = (to) => { location.hash = to; };
 const linked = () => Boolean(store.state.sheetId);
 const names = () => store.alive('categorie').filter((c) => c.tipo !== 'fissa').map((c) => c.nome);
+
+// Nell'inserimento le categorie più usate vengono per prime.
+function byUse() {
+  const uses = new Map(); for (const m of store.alive('movimenti')) uses.set(m.categoria, (uses.get(m.categoria) ?? 0) + 1);
+  return names().sort((a, b) => (uses.get(b) ?? 0) - (uses.get(a) ?? 0));
+}
 
 // --- Avvisi, con "Annulla" quando si può tornare indietro
 let toastTimer;
@@ -68,7 +74,7 @@ function fixedRow(c, { key, date }) {
 
 // --- Inserimento
 const entry = createEntry($('entry'), {
-  categories: names,
+  categories: byUse,
   onSave({ fresh, ...m }) {          // fresh: fissa da confermare, ha già il suo id
     const isNew = !m.id, row = { ...m, id: m.id ?? crypto.randomUUID() };
     if (!change('movimenti', row, fresh ? paidText(m) : `${isNew ? 'Salvata' : 'Modificata'} · ${m.categoria} ${money(m.importo)}`)) return;
@@ -149,7 +155,7 @@ const act = {
 let registration, fresh = false;
 const checkUpdate = () => registration?.update().catch(() => {});
 function renew() {
-  const writing = route() === 'nuova' || entry.dirty || ui.plan || document.activeElement?.matches?.('#view input');
+  const writing = route() === 'nuova' || entry.dirty || ui.plan || document.activeElement?.matches?.('#view input:not([type=range])');
   if (fresh && !ui.busy && !writing) { fresh = false; location.reload(); }
 }
 
@@ -182,7 +188,7 @@ function draw() {
   $('nav').replaceChildren(h('div', { class: 'tabs' }, TABS.map(([to, name, extra]) => {
     const here = screen === to || (!wide.matches && ((to === 'andamento' && screen === 'storico') || (to === '' && screen === 'budget')));
     return button(name, () => go(to), { class: `text ${extra ?? ''}`, ...(here && { 'aria-current': 'page' }) });
-  })), h('span', { class: 'small dim wide days' }, `${periodName(S.current)}, ${views.daysText(S).toLowerCase()}`), syncButton('wide'), button('', act.add, { class: 'add', 'aria-label': 'Aggiungi movimento' }));
+  })), h('span', { class: 'small dim wide days' }, `${views.label(S.current)}, ${views.daysText(S).toLowerCase()}`), syncButton('wide'), button('', act.add, { class: 'add', 'aria-label': 'Aggiungi movimento' }));
 
   $('entry').hidden = !linked();
   $('entry').classList.toggle('open', entering);

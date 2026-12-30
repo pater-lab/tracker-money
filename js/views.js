@@ -1,11 +1,12 @@
 // Le schermate. Ognuna riceve i dati già calcolati e restituisce elementi; nessuna modifica i dati da sola.
 import { h, button, chip } from './dom.js';
+import { spendChart } from './chart.js';
 import { money, sum, dayLabel, longDate, periodName, periodYear, today, totals } from './calc.js';
 
 const pct = (n) => `${Math.max(0, Math.min(100, n * 100))}%`;
 const bar = (ratio, over) => h('span', { class: 'bar' }, h('i', { class: over ? 'over' : '', style: { width: pct(ratio) } }));
 const title = (text, ...rest) => h('header', {}, h('h1', { class: 'where' }, text), ...rest);
-const label = (S, key) => periodName(key) + (periodYear(key) === periodYear(S.current) ? '' : ` ${periodYear(key)}`);
+export const label = (key) => `${periodName(key)} ${periodYear(key)}`;
 export const daysText = (S) => (S.daysLeft > 1 ? `${S.daysLeft} giorni allo stipendio` : S.daysLeft === 1 ? 'Domani lo stipendio' : 'Stipendio atteso');
 const lead = (strong, soft, onclick) => h(onclick ? 'button' : 'p', { class: 'lead', ...(onclick && { type: 'button', onclick }) }, strong, ' ', h('br', { class: 'phone' }), h('span', { class: 'dim' }, soft));
 
@@ -17,11 +18,11 @@ export function welcome(ui, act) {
 
 export function mese(S, ui, act) {
   const sel = S.cats.find((c) => c.name === ui.selected), hasBudget = S.budget > 0;
-  const [top, value, under] = sel ? (sel.budget ? [sel.name, sel.left, `di ${money(sel.budget)} CHF`] : [sel.name, sel.spent, 'CHF spesi'])
+  const [top, value, under] = sel ? (sel.budget ? [sel.name, sel.left, `di ${money(sel.budget)} CHF`] : [sel.name, sel.spent, 'CHF'])
     : hasBudget ? [S.left < 0 ? 'Oltre il budget' : 'Restano', S.left, `di ${money(S.budget)} CHF`] : ['Spesi', S.spent, `CHF dal ${longDate(S.start)}`];
   const text = money(value);
   return [
-    title(periodName(S.current), h('span', { class: 'small dim' }, daysText(S))),
+    title(label(S.current), h('span', { class: 'small dim' }, daysText(S))),
     h('div', {}, h('div', { class: 'row small dim' }, h('span', {}, top), act.syncButton('phone')), h('div', { class: `big${text.length > 6 ? ' long' : ''}` }, text), h('span', { class: 'small dim' }, under)),
     ui.canvas,
     !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
@@ -29,10 +30,10 @@ export function mese(S, ui, act) {
         : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
           : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
     S.due.length ? h('div', {}, S.due.map((d) => h('button', { type: 'button', class: 'move small', onclick: () => act.showDue(d.key) },
-      h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(S, d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
+      h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
     h('section', {}, h('div', { class: 'row small' }, h('h2', { class: 'small' }, 'Categorie'), button('Budget', () => act.go('budget'), { class: 'text phone' })),
       h('div', { class: 'cats' }, S.cats.map((c) => h('button', { type: 'button', class: `cat${sel && sel !== c ? ' off' : ''}`, 'aria-pressed': String(sel === c), onclick: () => act.select(c.name) },
-        h('span', { class: 'row' }, h('span', {}, c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)}` : ' spesi')),
+        h('span', { class: 'row' }, h('span', {}, c.name), h('span', { class: 'small dim' }, h('b', {}, money(c.budget ? c.left : c.spent)), c.budget ? ` di ${money(c.budget)} CHF` : ' CHF')),
         bar(c.budget ? c.spent / c.budget : 0, c.spent > c.budget))))),
   ];
 }
@@ -49,7 +50,7 @@ export function movimenti(S, ui, act) {
   const days = [...new Set(rows.map((m) => m.data))].sort().reverse();
   const step = (d, text, say) => button(text, () => act.period(keys[i + d]), { class: 'text', 'aria-label': say, disabled: !keys[i + d], style: { minWidth: '44px', textAlign: 'center', visibility: keys[i + d] ? 'visible' : 'hidden' } });
   return [
-    h('header', { class: 'keep' }, h('h1', {}, 'Movimenti'), h('div', { class: 'row', style: { gap: '4px' } }, step(-1, '‹', 'Mese precedente'), h('span', { class: 'small' }, label(S, key)), step(1, '›', 'Mese successivo'))),
+    h('header', { class: 'keep' }, h('h1', {}, 'Movimenti'), h('div', { class: 'row', style: { gap: '4px' } }, step(-1, '‹', 'Mese precedente'), h('span', { class: 'small' }, label(key)), step(1, '›', 'Mese successivo'))),
     h('div', { class: 'scroller' }, filters.map((n) => chip(n ?? 'Tutti', ui.filter === n, () => act.filter(n)))),
     h('p', { class: 'small dim' }, ui.filter === 'Entrate' ? `${money(t.income)} CHF entrati` : ui.filter === 'Fisse' ? `${money(t.fixed)} CHF di fisse`
       : `${money(t.spent)} CHF spesi${t.fixed ? `, più ${money(t.fixed)} di fisse` : ''}`),
@@ -74,11 +75,12 @@ export function andamento(S, ui, act) {
     !S.income ? lead('Registra lo stipendio', 'per vedere quanto metti da parte.', act.addSalary)
       : lead(`${S.early ? 'Se rispetti il budget' : 'Di questo passo'} metti da parte ${money(Math.round(S.forecast))} CHF.`,
         S.early ? 'Tra qualche giorno vedrai la stima sul tuo ritmo.' : !S.budget ? 'Imposta il budget per avere un confronto.' : !gap ? 'Sei in linea con il budget.' : `${money(Math.abs(gap))} in ${gap < 0 ? 'meno' : 'più'} di quanto prevede il budget.`),
+    h('section', {}, h('div', { class: 'row' }, h('h2', {}, 'Spese giorno per giorno'), h('span', { class: 'small dim' }, 'senza le fisse')), spendChart(S.chart(S.current))),
     h('div', {}, h('div', { class: 'small dim' }, 'Entrate'), h('div', { class: 'value' }, money(S.income))),
     h('div', { class: 'flow' }, h('canvas', { id: 'flow', role: 'img', 'aria-label': 'Le entrate divise in fisse, spese e quello che resta.' }),
       [['Fisse', S.fixed], ['Spese', S.spent], ['Restano', S.saved]].map(([n, v], i) => h('div', { style: { top: `${[12, 84, 156][i]}px` } }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v))))),
-    S.closed.length ? h('section', {}, h('h2', {}, 'Risparmio degli ultimi mesi'), h('p', { class: 'small dim' }, `${label(S, chosen.key)}: ${money(Math.round(chosen.v))} CHF${chosen.next ? ', previsione' : ''}`),
-      h('div', { class: 'bars' }, bars.map((b) => h('button', { type: 'button', class: b.next ? 'next' : '', 'aria-pressed': String(b === chosen), 'aria-label': `${label(S, b.key)} ${money(Math.round(b.v))} franchi`, onclick: () => act.bar(b.key) },
+    S.closed.length ? h('section', {}, h('h2', {}, 'Risparmio degli ultimi mesi'), h('p', { class: 'small dim' }, `${label(chosen.key)}: ${money(Math.round(chosen.v))} CHF${chosen.next ? ', previsione' : ''}`),
+      h('div', { class: 'bars' }, bars.map((b) => h('button', { type: 'button', class: b.next ? 'next' : '', 'aria-pressed': String(b === chosen), 'aria-label': `${label(b.key)} ${money(Math.round(b.v))} franchi`, onclick: () => act.bar(b.key) },
         h('i', { style: { height: `${Math.max(2, Math.round(b.v / top * 104))}px` } }), periodName(b.key).slice(0, 3).toLowerCase())))) : null,
   ];
 }
@@ -92,9 +94,9 @@ export function storico(S, ui, act) {
     h('div', { class: 'row', style: { justifyContent: 'start', gap: '24px' } }, years.map((y) => button(String(y), () => act.year(y), { class: 'text', 'aria-pressed': String(y === year) }))),
     h('div', {}, h('span', { class: 'small dim' }, `Messi da parte nel ${year}`), h('div', { class: 'big long' }, money(sum(list.map((p) => p.saved)))),
       h('span', { class: 'small dim' }, `Entrate ${money(sum(list.map((p) => p.income)))}, uscite ${money(sum(list.map((p) => p.spent + p.fixed)))}`)),
-    h('div', { class: 'months' }, list.map((p) => h('button', { type: 'button', class: 'cat', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
+    h('div', { class: 'months' }, list.map((p) => h('div', {}, h('button', { type: 'button', class: 'cat', 'aria-expanded': String(ui.open === p.key), onclick: () => act.open(p.key) },
       h('span', { class: 'row' }, h('span', {}, periodName(p.key)), h('b', {}, money(p.saved))),
-      ui.open === p.key ? h('span', { class: 'row small dim', style: { minHeight: '32px' } }, h('span', {}, `Entrate ${money(p.income)}`), h('span', {}, `Uscite ${money(sum([p.spent, p.fixed]))}`)) : null, bar(p.saved / top)))),
+      ui.open === p.key ? h('span', { class: 'row small dim', style: { minHeight: '32px' } }, h('span', {}, `Entrate ${money(p.income)}`), h('span', {}, `Uscite ${money(sum([p.spent, p.fixed]))}`)) : null, bar(p.saved / top)), ui.open === p.key && p.spent ? spendChart(S.chart(p.key)) : null))),
   ];
 }
 

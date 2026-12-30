@@ -6,6 +6,7 @@ Web app installabile (PWA) per tracciare spese ed entrate. I dati stanno in un f
 - `js/store.js` copia sul dispositivo e coda di invio
 - `js/sheet.js`, `js/sync.js`, `js/auth.js` foglio, sincronizzazione, accesso Google
 - `js/views.js`, `js/entry.js`, `js/fibre.js`, `style.css` schermate e grafica
+- `js/chart.js` grafico delle spese giorno per giorno
 - `js/import.js` import di movimenti da un file, letto solo sul dispositivo
 - `js/config.js` impostazioni
 

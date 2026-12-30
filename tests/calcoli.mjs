@@ -37,6 +37,15 @@ eq([Math.round(s.forecast), s.planned, s.early], [1347, 1570, false]);
 eq(s.cats.map((x) => x.left), [180, 190, 815]);
 eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
 eq(s.byPeriod.get(s.current).length, 4);
+// Spese giorno per giorno: cresce o resta piatta, e l'ultimo giorno è uguale al totale speso
+let ch = s.chart(s.current);
+eq([ch.days.length, ch.length, ch.end, ch.budget], [15, 40, '2027-01-24', 2030]);
+eq(ch.days.filter((d) => ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-23', '2026-12-30'].includes(d.date)).map((d) => d.total), [0, 120, 120, 330, 845]);
+assert.ok(ch.days.every((d, i) => !i || d.total >= ch.days[i - 1].total) && ch.days.at(-1).total === s.spent);
+ch = s.chart(K(2026, 12)); // mese chiuso: fino al giorno prima dello stipendio dopo
+eq([ch.days[0].date, ch.end, ch.days.length === ch.length, ch.days.at(-1).total], ['2026-11-25', '2026-12-15', true, 99]);
+ch = c.summarize([pay('2026-12-16')], [], '2027-01-27').chart(K(2027, 1)); eq([ch.end, ch.length, ch.days.at(-1).total], ['2027-01-27', 43, 0]); // stipendio in ritardo
+ch = c.summarize([pay('2026-12-30')], [], '2026-12-30').chart(K(2027, 1)); eq([ch.days.length, ch.length], [1, 26]);
 // Fisse: finché non sono confermate conta il previsto, poi l'importo vero. Saltata vale zero.
 const fix = (data, importo, categoria = 'Affitto') => ({ data, importo, categoria, tipo: 'fissa' });
 eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2026-12-30', ['Affitto']]]);

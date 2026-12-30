@@ -80,6 +80,16 @@ export function totals(rows, due = 0) {
   return { income, spent, fixed, saved: sum([income, -spent, -fixed]) };
 }
 
+// Spese di ogni giorno del periodo, con il totale fino a quel giorno. Le fisse non contano.
+export function dailySpend(rows, start, end) {
+  const spent = rows.filter((m) => m.tipo === 'uscita'), days = [], until = spent.reduce((d, m) => (m.data > d ? m.data : d), end);
+  for (let n = dayNumber(start), total = 0; n <= dayNumber(until); n++) {
+    const date = fromDayNumber(n), day = sum(spent.filter((m) => m.data === date).map((m) => m.importo));
+    total = sum([total, day]); days.push({ date, spent: day, total });
+  }
+  return days;
+}
+
 // Tutto quello che serve alle schermate, da movimenti e categorie.
 export function summarize(movements, categories, now) {
   const periods = makePeriods(movements);
@@ -120,6 +130,13 @@ export function summarize(movements, categories, now) {
   const closed = [...byPeriod.keys()].filter((k) => k < current).sort((a, b) => a - b)
     .map((key) => ({ key, ...totals(byPeriod.get(key)) }));
 
-  return { periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
+  // Dati del grafico giornaliero di un mese, in corso o chiuso.
+  const chart = (key) => {
+    const from = periods.startOf(key), open = key === current, days = dailySpend(byPeriod.get(key) ?? [], from, open ? now : fromDayNumber(dayNumber(periods.startOf(key + 1)) - 1));
+    const end = open && daysLeft > 0 ? fromDayNumber(dayNumber(next) - 1) : days.at(-1).date;
+    return { days, end: end > days.at(-1).date ? end : days.at(-1).date, length: Math.max(days.length, daysBetween(from, end) + 1), budget: open ? budget : 0 };
+  };
+
+  return { chart, periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
     daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, early, planned, forecast, closed };
 }

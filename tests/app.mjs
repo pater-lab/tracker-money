@@ -39,7 +39,8 @@ async function device(g, { viewport = PHONE, time = '2026-12-30T15:00:00', sw = 
 }
 const rows = (g) => g.tab(101).slice(1).filter((r) => r[7] !== 'sì').map((r) => [r[0], r[1], r[2], r[3], r[4]]);
 const all = [];
-const test = async (name, f) => { await f(); console.log('ok ', name); };
+// PARTE=1 la catena telefono e PC, PARTE=2 le prove indipendenti: si possono lanciare insieme.
+let parte = 1; const test = async (name, f) => { if (process.env.PARTE && Number(process.env.PARTE) !== parte) return; await f(); console.log('ok ', name); };
 
 try {
   const g = fakeGoogle();
@@ -135,12 +136,15 @@ try {
     await phone.tab('Movimenti'); await phone.has('a mano');
   });
   await test('andamento e storico', async () => {
-    await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.shot('8-andamento');
+    await phone.tab('Andamento'); await phone.has('Di questo passo'); await phone.has('Spese giorno per giorno');
+    const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
+    assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); await day.focus(); await phone.keyboard.press('Home'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
+    const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre.*\+\d/s); await phone.shot('8-andamento');
     await phone.tab('Mese');
     await phone.add('100', 'Spesa', { date: '2026-12-10' }); await phone.add('4000', 'Altro', { kind: 'Entrata', date: '2026-12-01' });
     await phone.tab('Andamento'); await phone.has('Risparmio degli ultimi mesi');
     await phone.getByRole('button', { name: 'Storico' }).click(); await phone.has('Messi da parte nel 2026');
-    eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.shot('9-storico');
+    eq(await phone.big(), '3’900', 'nei mesi chiusi contano solo le fisse confermate'); await phone.getByRole('button', { name: /^Dicembre/ }).click(); assert.match(await phone.locator('.chart .read').innerText(), /^100 CHF\s+al 15 dicembre/); await phone.shot('9-storico');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle();
     for (const t of ['Andamento', 'Movimenti', 'Budget', 'Storico']) { await pc.tab(t); await pc.shot(`10-pc-${t.toLowerCase()}`); }
   });
@@ -175,10 +179,10 @@ try {
     const later = await device(g, { time: '2027-01-26T09:00:00' }); all.push(later); await later.login();
     await later.has('Stipendio atteso'); await later.has('È arrivato lo stipendio?');
     await later.add('5000', 'Stipendio', { kind: 'Entrata', date: '2027-01-25' });
-    eq(await later.locator('#view h1').innerText(), 'Febbraio'); eq(await later.big(), '500.50'); await later.has('30 giorni allo stipendio');
-    await later.has('Una spesa fissa da confermare di gennaio'); await later.has('3 spese fisse da confermare');
+    eq(await later.locator('#view h1').innerText(), 'Febbraio 2027'); eq(await later.big(), '500.50'); await later.has('30 giorni allo stipendio');
+    await later.has('Una spesa fissa da confermare di gennaio 2027'); await later.has('3 spese fisse da confermare');
     g.tab(101).splice(g.tab(101).findIndex((r) => r[0] === 46412), 1); // si toglie a mano: sparisce anche dall'app
-    await later.getByRole('button', { name: 'Aggiorna' }).first().click(); await later.idle(); eq(await later.locator('#view h1').innerText(), 'Gennaio');
+    await later.getByRole('button', { name: 'Aggiorna' }).first().click(); await later.idle(); eq(await later.locator('#view h1').innerText(), 'Gennaio 2027');
   });
   await test('tasto Indietro, accesso scaduto, foglio nel cestino, uscita', async () => {
     await phone.tab('Movimenti'); await phone.getByRole('button', { name: 'Aggiungi movimento' }).click(); await phone.goBack();
@@ -194,6 +198,7 @@ try {
     await phone.locator('#view').getByRole('button', { name: 'Budget', exact: true }).click(); await phone.getByRole('button', { name: 'Esci da questo' }).click(); await phone.getByRole('button', { name: 'Tocca ancora' }).click();
     await phone.getByRole('button', { name: 'Accedi con Google' }).waitFor(); eq(await phone.evaluate(() => localStorage.length), 0);
   });
+  parte = 2;
   await test('accessi non riusciti: si capisce e si può riprovare', async () => {
     const g2 = fakeGoogle(), p = await device(g2); all.push(p), await p.has('Accedi');
     for (const [r, t] of [[{ access_token: 't', expires_in: 9, scope: 'openid' }, 'Manca il permesso'], [{ type: 'popup_closed' }, 'chiusa prima']]) { g2.login = () => r; await p.getByRole('button', { name: 'Accedi' }).click(); await p.has(t); await p.idle(); }
