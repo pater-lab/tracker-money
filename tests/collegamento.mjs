@@ -37,7 +37,7 @@ async function device(browser, login = () => ({ access_token: 't', expires_in: 3
     if (u.endsWith('test-login')) { drive.logins++; return json(login()); }
     const forced = hook(u, q); if (forced) return json(...forced);
     if (u.includes('/drive/v3/files')) return json({ files: drive.rows ? [{ id: 'S1' }] : [] });
-    if (u.includes(':append')) { drive.rows.push(q.postDataJSON().values[0]); return json({}); }
+    if (u.includes(':append')) { drive.rows.push(q.postDataJSON().values[0]); return json({ updates: { updatedRange: `Movimenti!A${drive.rows.length + 1}:F${drive.rows.length + 1}` } }); }
     if (u.includes('/values/')) return json(drive.rows.length ? { values: drive.rows.map((x) => [x[0]]) } : {});
     drive.created++; drive.rows = []; drive.body = q.postDataJSON(); return json({ spreadsheetId: 'S1' });
   });
@@ -51,7 +51,7 @@ const browser = await chromium.launch();
 try {
   const phone = await device(browser);
   await phone.click('#login'); await status(phone, /foglio: 0/);
-  await phone.click('#save'); await status(phone, /foglio: 1/);
+  await phone.click('#save'); await status(phone, /Salvata ✓.*riga 2\..*foglio: 1/);
   await phone.click('#save'); await status(phone, /foglio: 2/);
   assert.equal(drive.created, 1);
   assert.equal(drive.logins, 1, 'un solo accesso per sessione');
@@ -82,6 +82,11 @@ try {
   await late.click('#save'); await status(late, /foglio: 3/);
   assert.equal(drive.logins - before, 2, 'dopo la scadenza chiede un nuovo accesso');
   console.log('ok  accesso scaduto e rinnovato');
+
+  await late.context().route(/:append/, (r) => r.abort());
+  await late.click('#save'); await status(late, /Connessione assente/);
+  assert.equal(drive.rows.length, 3);
+  console.log('ok  senza rete: avvisa e non salva');
 
   const off = await device(browser, undefined, () => [{ error: { message: 'Google Drive API has not been used' } }, 403]);
   await off.click('#login'); await status(off, /403: Google Drive API/);

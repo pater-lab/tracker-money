@@ -14,9 +14,9 @@ async function run(button, work) {
   try { await work(); } catch (e) { say(e.message); } finally { button.disabled = false; }
 }
 
-async function showCount() {
+async function showCount(prefix) {
   const n = await countMovements(sheetId);
-  say(`Collegato. Spese di prova nel foglio: ${n}`);
+  say(`${prefix} Spese di prova nel foglio: ${n}`);
 }
 
 $('login').onclick = () => run($('login'), async () => {
@@ -25,15 +25,16 @@ $('login').onclick = () => run($('login'), async () => {
   $('open').href = `https://docs.google.com/spreadsheets/d/${sheetId}`;
   $('login').hidden = true;
   $('save').hidden = $('open').hidden = false;
-  await showCount();
+  await showCount('Collegato.');
 });
 
 $('save').onclick = () => run($('save'), async () => {
   say('Salvataggio…');
-  await addMovement(sheetId, {
+  const row = await addMovement(sheetId, {
     id: crypto.randomUUID(), data: today(), tipo: 'uscita', categoria: 'Prova', importo: 1, commento: 'Spesa di prova',
   });
-  await showCount();
+  const time = new Date().toLocaleTimeString('it-IT');
+  await showCount(`Salvata ✓ alle ${time}, riga ${row}.`);
 });
 
 async function start() {

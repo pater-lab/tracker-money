@@ -8,8 +8,13 @@ const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 async function api(url, method = 'GET', body) {
   const res = await fetch(url, {
     method,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Bearer ${await getToken()}`, ...(body && { 'Content-Type': 'application/json' }) },
     ...(body && { body: JSON.stringify(body) }),
+  }).catch((e) => {
+    throw new Error(e.name === 'TimeoutError' ? 'Google non risponde: controlla il foglio prima di riprovare.'
+      : 'Connessione assente: non salvato.');
   });
   if (res.ok) return res.json();
   if (res.status === 401) { forgetToken(); throw new Error('Accesso scaduto: tocca di nuovo per rientrare.'); }
@@ -35,9 +40,11 @@ export async function openSheet() {
 }
 
 // RAW: il testo resta testo, un commento che inizia con "=" non diventa una formula.
-export function addMovement(sheetId, m) {
-  return api(`${SHEETS}/${sheetId}/values/${TAB}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+// Restituisce la riga in cui Google conferma di aver scritto.
+export async function addMovement(sheetId, m) {
+  const { updates } = await api(`${SHEETS}/${sheetId}/values/${TAB}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     'POST', { values: [COLUMNS.map((c) => m[c] ?? '')] });
+  return Number(updates.updatedRange.match(/!A(\d+)/)[1]);
 }
 
 export async function countMovements(sheetId) {
