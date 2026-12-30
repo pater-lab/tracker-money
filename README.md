@@ -11,4 +11,4 @@ Web app installabile (PWA) per tracciare spese ed entrate. I dati stanno in un f
 - `js/config.js` impostazioni
 
 Prima di pubblicare: `node tools/versione.mjs`, poi `npm test` (serve Playwright).
-Carattere: Host Grotesk, licenza SIL OFL (`fonts/OFL.txt`).
+Caratteri: Big Shoulders (numeri grandi, sfere, previsione) e Instrument Sans (tutto il resto), licenza SIL OFL (`fonts/OFL.txt`).

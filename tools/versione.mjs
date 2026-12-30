@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url), read = (f) => readFileSync(new URL(f, root));
-const files = ['index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/host-grotesk.woff2', ...readdirSync(new URL('js/', root)).sort().map((f) => `js/${f}`)];
+const files = ['index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/big-shoulders.woff2', 'fonts/instrument-sans.woff2', ...readdirSync(new URL('js/', root)).sort().map((f) => `js/${f}`)];
 const hash = createHash('sha256'); files.forEach((f) => hash.update(f).update(read(f)));
 const before = String(read('sw.js'));
 const after = before.replace(/const VERSION = .*;/, `const VERSION = 'spese-${hash.digest('hex').slice(0, 10)}';`).replace(/const FILES = .*;/, `const FILES = ${JSON.stringify(['./', ...files.slice(1)])};`);
