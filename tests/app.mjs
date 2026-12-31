@@ -66,11 +66,16 @@ try {
   });
   await test('budget e categorie: si scrivono, si rinominano, si tolgono', async () => {
     assert.ok(!(await phone.locator('#view').getByText('budget').count()), 'in Mese nessun richiamo al budget');
-    await phone.tab('Budget'); await phone.has('Quanto vuoi spendere al mese?'); eq(await phone.locator('.editor').count(), 0);
+    await phone.tab('Budget'); await phone.has('Nessun budget, per ora'); eq(await phone.locator('.editor').count(), 0);
     const open = (n) => phone.locator('.bud').getByRole('button', { name: new RegExp(`^${n}`) }).click().then(() => phone.locator('.editor').waitFor()), amount = (n) => phone.getByLabel(`Importo di ${n}`);
     await open('Spesa'); eq(await phone.locator('.editor').count(), 1); // Più e Meno: 10 alla volta, 50 dai 500
     for (const [say, v] of [['Meno', ''], ['Più', '10'], ['Più', '20'], ['Meno', '10']]) { await phone.getByRole('button', { name: say, exact: true }).click(); eq(await amount('Spesa').inputValue(), v); }
     await amount('Spesa').fill('495'); await phone.getByRole('button', { name: 'Più', exact: true }).click(); eq(await amount('Spesa').inputValue(), '500'); await phone.getByRole('button', { name: 'Più', exact: true }).click(); eq(await amount('Spesa').inputValue(), '550');
+    { // + resta fermo sotto il dito anche quando il budget parte da zero e ci sono già delle spese
+      const more = phone.getByRole('button', { name: 'Più' }); await amount('Spesa').fill(''); await phone.keyboard.press('Tab'); await phone.waitForTimeout(80); const r = await more.boundingBox();
+      for (let i = 0; i < 6; i++) { await phone.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await phone.waitForTimeout(40); }
+      eq(await amount('Spesa').inputValue(), '60'); eq((await more.boundingBox()).y, r.y, 'il tasto non si sposta');
+    }
     await amount('Spesa').fill('300'); await phone.getByRole('button', { name: 'Fatto' }).click(); await phone.waitForTimeout(50); eq(await phone.locator('.editor').count(), 0); await phone.has('restano 257.50');
     await open('Cibo fuori'); await amount('Cibo fuori').fill('200,50'); await amount('Cibo fuori').press('Enter'); await phone.waitForTimeout(100);
     const name = phone.locator('.editor .name'); await name.fill('Ristoranti'); await name.press('Enter'); await phone.waitForTimeout(100);
@@ -84,24 +89,24 @@ try {
     await phone.keyboard.type('Affitto'); await phone.keyboard.press('Tab'); await phone.waitForTimeout(100);
     eq(await phone.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Importo di Affitto', 'il cursore passa al campo dopo');
     await phone.keyboard.type('1400'); await phone.keyboard.press('Enter'); await phone.waitForTimeout(100);
-    await open('Extra'); await phone.getByRole('button', { name: 'Elimina Extra' }).click(); await phone.idle(); eq(await phone.big(), '500.50'); await phone.has('Se ci riesci metti da parte 3’099.50 CHF');
+    await open('Extra'); await phone.getByRole('button', { name: 'Elimina Extra' }).click(); await phone.idle(); await phone.has('2 categorie con un budget'); eq(await phone.locator('.field .big').count(), 0, 'nessun totale dei budget');
     await phone.shot('2-budget'); await phone.getByRole('button', { name: 'Elimina' }).count().then((n) => eq(n, 0));
     const cats = g.tab(102).slice(1);
     eq(cats.find((r) => r[0] === 'Affitto').slice(0, 3), ['Affitto', 'fissa', 1400]);
     eq(cats.find((r) => r[0] === 'Extra')[5], 'sì');
     eq(rows(g)[2][2], 'Ristoranti', 'i movimenti seguono il nuovo nome');
     await phone.tab('Mese');
-    eq(await phone.big(), '422');
-    await phone.has('16.23 CHF al giorno');
+    eq(await phone.big(), '78.50', 'al centro il totale speso, non quanto resta');
+    await phone.has('5.23 CHF al giorno');
     await phone.shot('3-mese');
   });
   await test('PC: ritrova lo stesso foglio e i due si aggiornano', async () => {
     pc = await device(g, { viewport: WIDE, time: '2026-12-30T16:00:00' }); all.push(pc);
     await pc.login();
-    eq(g.files.length, 1); eq(await pc.big(), '422'); eq(g.tab(102).length, 8, 'nessuna categoria doppia');
+    eq(g.files.length, 1); eq(await pc.big(), '78.50'); eq(g.tab(102).length, 8, 'nessuna categoria doppia');
     await pc.add('12,50', 'Trasporti');
-    eq(await pc.big(), '409.50');
-    await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.has('409.50');
+    eq(await pc.big(), '91');
+    await phone.getByRole('button', { name: 'Aggiorna' }).first().click(); await phone.idle(); eq(await phone.big(), '91');
     await pc.shot('4-pc-mese');
   });
   await test('modifica, elimina e annulla', async () => {
@@ -171,14 +176,14 @@ try {
     const day = phone.getByLabel('Giorno'), read = async () => (await phone.locator('.chart .read').innerText()).replace(/\s+/g, ' '), spent = rows(g).filter((r) => r[1] === 'uscita' && typeof r[0] === 'number').reduce((t, r) => t + r[3], 0);
     assert.ok((await read()).includes(`${spent.toFixed(2)} CHF al 30 dicembre`), await read()); const place = () => phone.locator('.chart .read').first().evaluate((e) => [...e.children].map((x) => [x.offsetTop, x.offsetHeight]).join()), long = await place(); await day.focus(); await phone.keyboard.press('Home'); eq(await place(), long, 'righe ferme con ogni cifra'); assert.match(await read(), /^0 CHF al 16 dicembre.*niente quel giorno/s);
     const at = await phone.locator('.plot').boundingBox(); await phone.touchscreen.tap(at.x + at.width * 12 / 39, at.y + 50); assert.match(await read(), /al 28 dicembre \d[^+]*CHF quel giorno/s); await phone.shot('8-andamento');
-    // Le etichette del grafico non toccano mai la riga sopra, né tra loro, con qualsiasi cifra e budget.
+    // Le etichette del grafico non toccano mai la riga sopra, né tra loro, con qualsiasi cifra.
     eq(await phone.evaluate(async () => {
       const { spendChart } = await import(new URL('js/chart.js', document.baseURI)), box = document.querySelector('.chart').parentElement, bad = [];
-      for (const total of [0, 3, 18.4, 99, 463, 926, 1822.69, 1852, 1968, 2499, 4630, 9259, 12345.67, 99999]) for (const budget of [0, 50, 500, 2000, 2300, 10000]) {
-        const chart = spendChart({ days: [{ date: '2026-12-15', spent: 0, total: 0 }, { date: '2026-12-30', spent: total, total }], length: 41, end: '2027-01-24', budget }); box.append(chart);
+      for (const total of [0, 3, 18.4, 99, 463, 926, 1822.69, 1852, 1968, 2499, 4630, 9259, 12345.67, 99999]) {
+        const chart = spendChart({ days: [{ date: '2026-12-15', spent: 0, total: 0 }, { date: '2026-12-30', spent: total, total }], length: 41, end: '2027-01-24' }); box.append(chart);
         const r = (e) => e.getBoundingClientRect(), hit = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom - .5 && y.top < x.bottom - .5;
         const labels = [...chart.querySelectorAll('.read, .tick')].map(r), foot = r(chart.lastChild); labels.push(foot);
-        if (labels.some((x, i) => labels.some((y, j) => j > i && hit(x, y)))) bad.push([total, budget]);
+        if (labels.some((x, i) => labels.some((y, j) => j > i && hit(x, y)))) bad.push(total);
         chart.remove();
       }
       return bad;
@@ -222,7 +227,7 @@ try {
     await phone.locator('#toast').getByRole('button', { name: 'Annulla' }).click(); await phone.waitForTimeout(50); await phone.idle(); await phone.getByRole('button', { name: 'Pagata Palestra' }).waitFor();
     await phone.getByRole('button', { name: /^2 fisse pagate/ }).click(); await phone.getByRole('button', { name: /^Telefono/ }).click(); await f(phone).getByRole('button', { name: 'Elimina' }).click(); await phone.idle(); await phone.getByRole('button', { name: 'Tutti', exact: true }).click(); await phone.waitForTimeout(80);
     await phone.getByRole('button', { name: 'Pagata Telefono' }).click(); await phone.idle(); eq(fixed(), [['Affitto', 1400], ['Telefono', 50]]);
-    await phone.tab('Mese'); eq(await phone.big(), left, 'le fisse non toccano il budget'); await phone.has('Una spesa fissa da confermare');
+    await phone.tab('Mese'); eq(await phone.big(), left, 'le fisse non toccano le spese'); await phone.has('Una spesa fissa da confermare');
     await pc.locator('#nav').getByRole('button', { name: 'Aggiorna' }).click(); await pc.idle(); await pc.tab('Budget');
     await pc.locator('.bud').getByRole('button', { name: /^Telefono/ }).click(); const n = pc.locator('.editor .name'); await n.fill('Cellulare'); await n.press('Enter'); await pc.waitForTimeout(100); await pc.idle(); eq(fixed()[1], ['Cellulare', 50], 'le conferme seguono il nuovo nome');
   });
@@ -230,7 +235,7 @@ try {
     const later = await device(g, { time: '2027-01-26T09:00:00' }); all.push(later); await later.login();
     await later.has('Stipendio atteso'); await later.has('È arrivato lo stipendio?');
     await later.add('5000', 'Stipendio', { kind: 'Entrata', date: '2027-01-25' });
-    eq(await later.locator('#view h1').innerText(), 'Febbraio 2027'); eq(await later.big(), '500.50'); await later.has('30 giorni allo stipendio');
+    eq(await later.locator('#view h1').innerText(), 'Febbraio 2027'); eq(await later.big(), '0'); await later.has('30 giorni allo stipendio');
     await later.has('Una spesa fissa da confermare di gennaio 2027'); await later.has('3 spese fisse da confermare');
     g.tab(101).splice(g.tab(101).findIndex((r) => r[0] === 46412), 1); // si toglie a mano: sparisce anche dall'app
     await later.getByRole('button', { name: 'Aggiorna' }).first().click(); await later.idle(); eq(await later.locator('#view h1').innerText(), 'Gennaio 2027');

@@ -126,15 +126,14 @@ export function summarize(movements, categories, now) {
   const elapsed = daysBetween(start, now) + 1;
   const length = Math.max(daysBetween(start, next), elapsed);
   const t = totals(rows, sum(dueIn(current).map((c) => c.budget))), { fixed } = t, by = spentBy(rows);
-  const budget = sum(variable.map((c) => c.budget)), left = sum([budget, -t.spent]);
 
   const names = variable.map((c) => c.nome);
+  // Ogni budget vale solo per la sua categoria: qui non si sommano mai.
   const cats = [...variable.map((c) => ({ name: c.nome, budget: c.budget })),
     ...[...by.keys()].filter((n) => !names.includes(n)).map((name) => ({ name, budget: 0 }))] // categorie tolte ma usate
     .map((c) => ({ ...c, spent: by.get(c.name) ?? 0, left: sum([c.budget, -(by.get(c.name) ?? 0)]), moves: rows.filter((m) => m.tipo === 'uscita' && m.categoria === c.name).length }));
 
   const early = elapsed < 7;                              // nei primi giorni il ritmo non dice nulla
-  const planned = sum([t.income, -fixed, -budget]);       // quanto resta se rispetti il budget
   // Quanto resterà a fine mese spendendo come finora: solo un'indicazione, non entra nei totali.
   const projection = early || daysLeft < 1 || !t.income ? null : Math.round(sum([t.income, -fixed, -(t.spent / elapsed) * length]));
 
@@ -147,11 +146,11 @@ export function summarize(movements, categories, now) {
   const chart = (key) => {
     const from = periods.startOf(key), open = key === current, days = dailySpend(byPeriod.get(key) ?? [], from, open ? now : fromDayNumber(dayNumber(periods.startOf(key + 1)) - 1));
     const end = open && daysLeft > 0 ? fromDayNumber(dayNumber(next) - 1) : days.at(-1).date;
-    return { days, end: end > days.at(-1).date ? end : days.at(-1).date, length: Math.max(days.length, daysBetween(from, end) + 1), budget: open ? budget : 0 };
+    return { days, end: end > days.at(-1).date ? end : days.at(-1).date, length: Math.max(days.length, daysBetween(from, end) + 1) };
   };
 
-  return { chart, periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, budget, left, cats, due,
-    daily: Math.floor(Math.max(0, left) / Math.max(1, daysLeft) * 100) / 100, planned, projection, closed, months,
+  return { chart, periods, byPeriod, current, start, next, daysLeft, elapsed, length, ...t, cats, due,
+    projection, closed, months,
     // Per scegliere un budget: dove arriva la categoria di questo passo, e la media dei mesi chiusi.
     pace: (n) => (early ? null : Math.round((by.get(n) ?? 0) / elapsed * length)),
     usual: (n) => { const past = closed.filter((p) => p.income).slice(-6); return past.length ? Math.round(sum(past.map((p) => spentBy(byPeriod.get(p.key)).get(n) ?? 0)) / past.length) : null; } };

@@ -29,25 +29,24 @@ export function welcome(ui, act) {
     button(ui.busy ? 'Collegamento…' : 'Accedi con Google', act.sync, { class: 'main', disabled: ui.busy }))];
 }
 
-// La sfera bianca al centro di Mese: quanto resta, nella stessa scala delle categorie. Con una categoria scelta parla di quella.
+// La sfera bianca al centro di Mese: tutto quello che hai speso. Con una categoria scelta parla di quella, e solo lì conta il suo budget.
 export function mainOrb(S, sel) {
-  const { spent, budget, left } = sel ?? S, over = left < 0;
-  const [top, amount, under] = budget ? [over ? 'Oltre il budget' : 'Restano', left, `di ${money(budget)} CHF`] : ['Spesi', spent, `dal ${longDate(S.start)}`];
-  return { name: '', main: true, value: S.budget ? Math.max(0, S.left) : S.spent, top: sel ? sel.name : top, amount, text: money(amount), under: sel && budget ? `${over ? 'oltre i' : 'restano di'} ${money(budget)} CHF` : under, ratio: budget ? spent / budget : null };
+  const over = sel?.left < 0, limit = sel?.budget > 0, amount = limit ? sel.left : (sel ?? S).spent;
+  return { name: '', main: true, value: S.spent, top: sel ? sel.name : 'Spesi', amount, text: money(amount), ratio: limit ? sel.spent / sel.budget : null,
+    under: limit ? `${over ? 'oltre i' : 'restano di'} ${money(sel.budget)} CHF` : `${sel ? 'spesi ' : ''}dal ${longDate(S.start)}` };
 }
 
 export function mese(S, ui, act) {
-  const sel = S.cats.find((c) => c.name === ui.selected), hasBudget = S.budget > 0, now = today();
+  const sel = S.cats.find((c) => c.name === ui.selected), over = S.cats.filter((c) => c.budget && c.left < 0), now = today();
   const recent = S.byPeriod.get(S.current).filter((m) => m.tipo === 'uscita' && (!sel || m.categoria === sel.name)).sort((a, b) => (a.data === b.data ? newest(a, b) : a.data < b.data ? 1 : -1)).slice(0, 3);
-  const spent = sel ? sel.spent : S.spent;
+  const note = sel ? (sel.budget ? `${money(sel.spent)} CHF spesi` : null) : over.length === 1 ? `${over[0].name} oltre il budget` : over.length ? `${over.length} categorie oltre il budget` : null;
   return [
     field(title(label(S.current), h('span', { class: 'tools phone' }, act.syncButton(), act.settingsButton())),
-      h('div', { class: 'row small dim' }, h('span', {}, `${money(spent)} CHF spesi`), h('span', { class: 'phone' }, daysText(S))), ui.orbs),
+      h('div', { class: 'row small dim' }, note ? h('span', {}, note) : null, h('span', { class: 'phone' }, daysText(S))), ui.orbs),
     sheet(sel ? lead(sel.moves === 1 ? 'Vedi il movimento' : sel.moves ? `Vedi i ${sel.moves} movimenti` : 'Ancora nessuna spesa', sel.moves ? `di ${sel.name}.` : `in ${sel.name}.`, sel.moves ? () => act.showCategory(sel.name) : null)
       : !S.periods.hasSalary ? lead('Registra l’ultimo stipendio', 'per far partire il mese dal giorno giusto.', act.addSalary)
-      : !hasBudget ? (S.spent ? lead(`${money(S.spent / S.elapsed)} CHF al giorno`, 'in media, finora.') : null)
-        : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
-          : lead(`${money(S.daily)} CHF al giorno`, `fino al ${longDate(S.next)}.`),
+      : S.daysLeft < 1 ? lead('È arrivato lo stipendio?', `Registralo e parte ${periodName(S.current + 1).toLowerCase()}.`, act.addSalary)
+        : S.spent ? lead(`${money(S.spent / S.elapsed)} CHF al giorno`, 'in media, finora.') : null,
     S.due.length ? h('div', { class: 'card' }, S.due.map((d) => h('button', { type: 'button', class: 'move small', onclick: () => act.showDue(d.key) }, h('span', { class: 'stack', 'aria-hidden': 'true' }, d.items.slice(0, 3).map((c) => badge(c.nome))),
       h('span', {}, `${d.items.length === 1 ? 'Una spesa fissa' : `${d.items.length} spese fisse`} da confermare${d.key === S.current ? '' : ` di ${label(d.key).toLowerCase()}`}`), h('span', { class: 'dim', 'aria-hidden': 'true' }, '›')))) : null,
     recent.length ? h('section', {}, h('div', { class: 'row' }, h('h2', { class: 'small' }, 'Ultime spese'), button('Vedi tutte', () => (sel ? act.showCategory(sel.name) : act.showAll()), { class: 'text' })),
@@ -145,43 +144,44 @@ function importBox(plan, act) {
     h('div', { class: 'row' }, button('Annulla', act.cancelImport, { class: 'ghost' }), plan.movimenti.length || plan.categorie.length ? button('Importa', act.doImport, { class: 'main' }) : null));
 }
 
-// Il piano del mese: quanto entra, quanto è già impegnato, quanto vuoi spendere. Una voce si apre e si regola lì.
+// Un budget per categoria, e le spese fisse. Una voce si apre e si regola lì.
 const still = { onmousedown: (e) => e.preventDefault() }; // il campo aperto resta attivo finché il tocco non è finito
 export function budget(S, ui, act, categories) {
   const plain = (n) => (n ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) : ''), paid = S.byPeriod.get(S.current).filter((m) => m.tipo === 'fissa');
-  const editor = (c, hint) => {
+  // state: la barra di quanto hai usato. Aperta sta sotto i tasti e c'è sempre, così + e − non si spostano mai sotto il dito.
+  const editor = (c, hint, state) => {
     const field = h('input', { class: 'amount', type: 'text', inputmode: 'decimal', 'data-key': `${c.id}-budget`, value: plain(c.budget), placeholder: '0', autocomplete: 'off', 'aria-label': `Importo di ${c.nome || 'nuova voce'}`, onfocus: (e) => e.target.select(), onchange: (e) => act.amount(c, e.target.value) });
     const step = (d, key, say) => h('button', { type: 'button', class: 'step', tabindex: '-1', 'data-key': `${c.id}-${say}`, 'aria-label': say, ...still, onclick: () => act.step(c, d, field) }, glyph(key));
     return h('div', { class: 'editor' },
       h('input', { class: 'name', type: 'text', 'data-key': `${c.id}-nome`, value: c.nome, maxlength: '40', placeholder: 'Nome', autocomplete: 'off', 'aria-label': 'Nome', onchange: (e) => act.rename(c, e.target.value) }),
       h('div', { class: 'stepper' }, step(-1, 'minus', 'Meno'), h('label', {}, field, h('i', { class: 'unit' }, 'CHF')), step(1, 'plus', 'Più')),
+      state,
       hint ? h('p', { class: 'small dim' }, hint) : null,
       h('div', { class: 'row' }, button('Elimina', () => act.removeCategory(c), { class: 'text', 'aria-label': `Elimina ${c.nome || 'nuova voce'}`, ...still }), button('Fatto', () => act.editBudget(null), { class: 'chip', ...still })));
   };
-  const row = (c, sub, extra, hint) => h('div', { class: `bud${ui.editing === c.id ? ' open' : ''}` },
+  const row = (c, sub, state, hint) => h('div', { class: `bud${ui.editing === c.id ? ' open' : ''}` },
     c === ui.draft ? null : h('button', { type: 'button', class: 'move', 'data-key': `${c.id}-riga`, 'aria-expanded': String(ui.editing === c.id), ...still, onclick: () => act.editBudget(ui.editing === c.id ? null : c.id) },
       badge(c.nome), h('span', {}, c.nome, sub ? h('small', {}, sub) : null), h('span', { class: c.budget ? '' : 'pickit' }, c.budget ? chf(c.budget) : 'Scegli')),
-    extra, ui.editing === c.id ? editor(c, hint) : null);
+    ui.editing === c.id ? editor(c, hint, state) : c.budget ? state : null);
   const variable = (c) => {
     const t = S.cats.find((x) => x.name === c.nome) ?? { spent: 0, left: c.budget }, pace = S.pace(c.nome), usual = S.usual(c.nome);
-    const sub = c.budget ? null : t.spent ? `${money(t.spent)} spesi` : 'Nessuna spesa';
-    return row(c, sub, c.budget ? h('div', { class: 'used', ...still, onclick: () => act.editBudget(ui.editing === c.id ? null : c.id) }, run(t.spent / c.budget, t.left < 0), h('div', { class: 'row small dim' }, h('span', {}, `${money(t.spent)} spesi`), h('span', { class: t.left < 0 ? 'minus' : '' }, t.left < 0 ? `${money(-t.left)} di troppo` : `restano ${money(t.left)}`))) : null, usual !== null ? `Negli ultimi mesi: ${money(usual)} CHF in media.` : pace ? `Di questo passo arrivi a ${money(pace)} CHF a fine mese.` : null);
+    const over = c.budget && t.left < 0, open = ui.editing === c.id, sub = c.budget ? null : t.spent ? `${money(t.spent)} spesi` : 'Nessuna spesa';
+    const state = h('div', { class: 'used', ...(!open && { ...still, onclick: () => act.editBudget(c.id) }) }, run(c.budget ? t.spent / c.budget : 0, over),
+      h('div', { class: 'row small dim' }, h('span', {}, `${money(t.spent)} spesi`), h('span', { class: over ? 'minus' : '' }, !c.budget ? 'nessun budget' : over ? `${money(-t.left)} di troppo` : `restano ${money(t.left)}`)));
+    return row(c, sub, state, usual !== null ? `Negli ultimi mesi: ${money(usual)} CHF in media.` : pace ? `Di questo passo arrivi a ${money(pace)} CHF a fine mese.` : null);
   };
   const fixed = (c) => {
     const done = paid.filter((m) => m.categoria === c.nome);
     return row(c, !done.length ? 'Da confermare' : done.some((m) => m.importo) ? `Pagata il ${longDate(done.at(-1).data)}` : 'Saltata questo mese', null, 'Ogni mese la confermi in Movimenti quando la paghi.');
   };
   const group = (tipo, name, add, draw) => { const list = [...categories, ui.draft].filter((c) => c?.tipo === tipo);
-    return h('section', { class: 'section' }, h('div', { class: 'row' }, h('h2', {}, name), h('span', { class: 'small dim' }, `${money(sum(list.map((c) => c.budget)))} CHF al mese`)), list.map(draw),
+    return h('section', { class: 'section' }, h('div', { class: 'row' }, h('h2', {}, name), tipo === 'fissa' ? h('span', { class: 'small dim' }, `${money(sum(list.map((c) => c.budget)))} CHF al mese`) : null), list.map(draw),
       h('button', { type: 'button', class: 'move addit', onclick: () => act.addCategory(tipo) }, h('i', { class: 'badge' }, glyph('plus')), h('span', {}, add))); };
-  const parts = [['Fisse', S.fixed, 'fisse'], ['Budget', S.budget, 'spese'], ['Da parte', S.planned, 'restano']];
+  const limited = S.cats.filter((c) => c.budget), over = limited.filter((c) => c.left < 0);
   return [
     field(title('Budget', h('span', { class: 'small dim' }, label(S.current))),
-    !S.budget ? lead('Quanto vuoi spendere al mese?', 'Tocca una categoria e scegli il suo limite.')
-      : h('div', { class: 'hero' }, h('span', { class: 'small dim' }, 'Vuoi spendere al massimo'), big(S.budget),
-        h('p', { class: S.income && S.planned < 0 ? 'small minus' : 'small dim' }, !S.income ? 'al mese, senza le spese fisse' : S.planned < 0 ? `Con le fisse superi le entrate di ${money(-S.planned)} CHF` : `Se ci riesci metti da parte ${money(S.planned)} CHF`),
-        S.income && S.planned >= 0 ? h('div', { class: 'split' }, h('div', { class: 'parts', 'aria-hidden': 'true' }, parts.filter(([, v]) => v > 0).map(([, v, k]) => h('i', { class: k, style: { flexGrow: String(v) } }))),
-          h('div', { class: 'keys3' }, parts.map(([n, v, k]) => h('div', { class: k }, h('span', { class: 'small dim' }, n), h('div', { class: 'value' }, money(v)))))) : null)),
+      lead(!limited.length ? 'Nessun budget, per ora' : limited.length === 1 ? 'Una categoria con un budget' : `${limited.length} categorie con un budget`,
+        !limited.length ? 'Tocca una categoria e scegli il suo.' : over.length === 1 ? `${over[0].name} l’ha superato.` : over.length ? `${over.length} l’hanno superato.` : 'Ognuno vale solo per la sua categoria.')),
     sheet(h('div', { class: 'columns' }, group('variabile', 'Categorie', 'Aggiungi categoria', variable), group('fissa', 'Spese fisse', 'Aggiungi spesa fissa', fixed))),
   ];
 }

@@ -33,14 +33,15 @@ cats.push({ nome: 'Affitto', budget: 1400, tipo: 'fissa' });
 const rows = [pay('2026-12-16'), out('2026-12-17', 120), out('2026-12-23', 210, 'Auto'), out('2026-12-30', 515, 'Fuori'), out('2026-12-10', 99)];
 let s = c.summarize(rows, cats, '2026-12-30');
 eq([s.start, s.next, s.elapsed, s.length, s.daysLeft], ['2026-12-16', '2027-01-25', 15, 40, 26]);
-eq([s.budget, s.spent, s.left, s.daily, s.income, s.fixed, s.saved], [2030, 845, 1185, 45.57, 5000, 1400, 2755]);
-eq([s.planned, s.projection], [1570, 1347]);
+eq([s.spent, s.income, s.fixed, s.saved], [845, 5000, 1400, 2755]);
+assert.ok(['budget', 'left', 'daily', 'planned'].every((k) => !(k in s)), 'nessun budget totale: valgono solo quelli delle categorie');
+eq(s.projection, 1347);
 eq(s.cats.map((x) => x.left), [180, 190, 815]);
 eq(s.closed.map((x) => [x.key, x.spent]), [[K(2026, 12), 99]]);
 eq(s.byPeriod.get(s.current).length, 4);
 // Spese giorno per giorno: cresce o resta piatta, e l'ultimo giorno è uguale al totale speso
 let ch = s.chart(s.current);
-eq([ch.days.length, ch.length, ch.end, ch.budget], [15, 40, '2027-01-24', 2030]);
+eq([ch.days.length, ch.length, ch.end], [15, 40, '2027-01-24']);
 eq(ch.days.filter((d) => ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-23', '2026-12-30'].includes(d.date)).map((d) => d.total), [0, 120, 120, 330, 845]);
 assert.ok(ch.days.every((d, i) => !i || d.total >= ch.days[i - 1].total) && ch.days.at(-1).total === s.spent);
 ch = s.chart(K(2026, 12)); // mese chiuso: fino al giorno prima dello stipendio dopo
@@ -52,7 +53,7 @@ const fix = (data, importo, categoria = 'Affitto') => ({ data, importo, categori
 eq(s.due.map((d) => [d.key, d.date, d.items.map((x) => x.nome)]), [[K(2027, 1), '2026-12-30', ['Affitto']]]);
 cats.push({ nome: 'Telefono', budget: 50, tipo: 'fissa' });
 s = c.summarize([...rows, fix('2026-12-28', 1450.5)], cats, '2026-12-30');
-eq([s.fixed, s.saved, s.spent, s.left, s.due.length], [1500.5, 2654.5, 845, 1185, 1], 'non toccano il budget delle categorie');
+eq([s.fixed, s.saved, s.spent, s.cats.map((x) => x.left), s.due.length], [1500.5, 2654.5, 845, [180, 190, 815], 1], 'non toccano il budget delle categorie');
 s = c.summarize([...rows, fix('2026-12-28', 1450.5), fix('2026-12-28', 0, 'Telefono')], cats, '2026-12-30');
 eq([s.fixed, s.due], [1450.5, []]);
 // Mese nuovo: gennaio tiene i suoi importi anche se poi cambia il previsto, e ricorda la fissa dimenticata
@@ -77,9 +78,8 @@ s = c.summarize([pay('2026-12-29')], cats, '2026-12-30'); eq([s.pace('Spesa'), s
 eq(c.summarize([out('2026-12-30', 5)], cats, '2026-12-30').months, [], 'senza stipendio il mese non entra nel totale');
 // Categoria tolta ma usata, budget superato, stipendio in ritardo
 s = c.summarize([pay('2026-12-16'), out('2026-12-20', 50.1, 'Vecchia'), out('2026-12-21', 50.2, 'Vecchia')], [cats[0]], '2027-01-27');
-eq([s.cats[1], s.left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3, moves: 2 }, 199.7, -2]);
-eq(s.daily, 199.7);
-eq(c.summarize([out('2026-12-30', 500)], [cats[0]], '2026-12-30').daily, 0);
+eq([s.cats[1], s.cats[0].left, s.daysLeft], [{ name: 'Vecchia', budget: 0, spent: 100.3, left: -100.3, moves: 2 }, 300, -2], 'le altre spese non toccano il budget di Spesa');
+eq(c.summarize([out('2026-12-30', 500)], [cats[0]], '2026-12-30').cats[0].left, -200);
 
 // Ordine delle categorie: quello scelto, le sconosciute prima di Extra
 eq(c.inOrder(['Extra', 'Barca', 'Salute', 'Regali', 'Attività generali', 'Cibo lavoro', 'cibo fuori', 'Macchina', 'Spesa'].map((nome) => ({ nome }))).map((x) => x.nome), ['Spesa', 'Macchina', 'cibo fuori', 'Cibo lavoro', 'Attività generali', 'Regali', 'Salute', 'Barca', 'Extra']);
